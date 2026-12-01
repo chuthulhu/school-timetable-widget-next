@@ -1,0 +1,53 @@
+name: Guardrails
+
+# 에이전트·사람 누구의 변경이든 PR마다 같은 기준으로 막는 기계 검사.
+# 근거: physichu-platform Guide Keeper 검토 ratchet-review-2026-12-01.md 7절 M7(비밀값)·M8(실제 사용자 데이터).
+# AGENTS.md 「Keep real profiles, backups, recovery evidence and credentials out of Git」을 CI로 확인한다.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ignored-files:
+    name: No tracked file matches .gitignore
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # .gitignore가 막는 실제 프로필·백업·인증서·.env 등을 `git add -f`로 강제로 넣은 경우를 잡는다.
+      - name: List tracked files that .gitignore excludes
+        run: |
+          files="$(git ls-files -ci --exclude-standard)"
+          if [ -n "$files" ]; then
+            echo "::error::.gitignore가 제외하는 파일이 추적되고 있습니다(실제 사용자 데이터·비밀값일 수 있음):"
+            echo "$files"
+            exit 1
+          fi
+          echo "OK: 없음"
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # 판본 고정 이미지. 결과는 값을 가린 채(--redact) 로그에만 남긴다.
+      - name: gitleaks detect (full history)
+        run: >
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.18.4
+          detect --source /repo --redact --verbose --exit-code 1
