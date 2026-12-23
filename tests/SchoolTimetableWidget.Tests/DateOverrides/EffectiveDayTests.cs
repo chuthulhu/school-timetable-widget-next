@@ -15,7 +15,7 @@ public class EffectiveDayTests
         var result = EffectiveDayResolver.Resolve(date, week, baseSchedule, entry);
         Assert.Equal(date, result.Date);
         Assert.Same(schedule ? shortSchedule : baseSchedule, result.Schedule);
-        for (var i = 0; i < 35; i++)
+        for (var i = 0; i < 50; i++)
         {
             var cell = week.Cells[i];
             Assert.Equal(timetable && cell.Day == SchoolDay.Thursday ? day[cell.PeriodNumber] : cell.Value, result.Timetable.Cells[i].Value);
@@ -24,7 +24,7 @@ public class EffectiveDayTests
         if (!timetable) Assert.Same(week, result.Timetable);
     }
     [Theory]
-    [InlineData(0)] [InlineData(6)] [InlineData(8)] [InlineData(35)]
+    [InlineData(0)] [InlineData(6)] [InlineData(11)] [InlineData(35)]
     public void DayRejectsIncompleteOrWeeklyValues(int count) => Assert.Throws<ArgumentException>(() =>
         new DayTimetable(Enumerable.Repeat(new TimetableCellValue("", ""), count)));
     [Fact]
@@ -33,8 +33,8 @@ public class EffectiveDayTests
         var strings = new[] { "", " ", "\t ", "한글\r\n둘째", "<b>물리</b>", "반복", "반복" };
         var values = strings.Select(s => new TimetableCellValue(s, " 반 ")).ToArray();
         var day = new DayTimetable(values); values[0] = new("외부 변경", "");
-        Assert.Equal(strings, day.Values.Select(v => v.SubjectText));
-        Assert.All(day.Values, v => Assert.Equal(" 반 ", v.ClassText));
+        Assert.Equal(strings.Concat(["", "", ""]), day.Values.Select(v => v.SubjectText));
+        Assert.Equal(Enumerable.Repeat(" 반 ", 7).Concat(["", "", ""]), day.Values.Select(v => v.ClassText));
         Assert.Throws<NotSupportedException>(() => ((IList<TimetableCellValue>)day.Values)[0] = new("", ""));
         var next = day.WithCell(6, new("새 수업", "새 반"));
         Assert.Equal("반복", day[6].SubjectText); Assert.Equal("반복", next[7].SubjectText);

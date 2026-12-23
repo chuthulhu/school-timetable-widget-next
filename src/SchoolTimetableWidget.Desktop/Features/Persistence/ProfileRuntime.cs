@@ -2,6 +2,7 @@ using SchoolTimetableWidget.Desktop.Infrastructure.Windows;
 using SchoolTimetableWidget.Desktop.Features.Semesters;
 using SchoolTimetableWidget.Desktop.Features.DisplaySettings;
 using SchoolTimetableWidget.Core.Features.SchoolDays;
+using SchoolTimetableWidget.Core.Features.Timetable;
 using SchoolTimetableWidget.Desktop.Features.DateOverrides;
 using SchoolTimetableWidget.Desktop.Features.PeriodScheduleEditing;
 using SchoolTimetableWidget.Desktop.Features.Timetable;
@@ -21,7 +22,7 @@ public sealed class ProfileRuntime
         var initial = session.Current;
         Display = new(initial.Display, initial.DisplayPresets, session.SaveDisplay, fonts);
         Display.AllowEditing = () => !session.IsRecoveryRequired;
-        Timetable = new(initial.Timetable, session.SaveTimetable) { RefreshLinkedDay = refresh };
+        Timetable = new(initial.Timetable, session.SaveTimetable, initial.Schedule.PeriodCount) { RefreshActivePeriods = refresh };
         Schedule = new(initial.Schedule, session.SaveSchedule);
         Overrides = new(initial.Overrides, session.SaveOverrides);
         Vacations = new(initial.ActiveSemester.Vacations, session.SaveVacations, () =>
@@ -32,6 +33,18 @@ public sealed class ProfileRuntime
         Timetable.GetSemesterId = () => Session.Current.ActiveSemesterId;
         Timetable.GetSemesterName = () => Session.Current.ActiveSemester.DisplayName;
         Schedule.GetSemesterId = () => Session.Current.ActiveSemesterId;
+        Schedule.HasHiddenContent = count =>
+        {
+            var semester = Session.Current.ActiveSemester;
+            var current = semester.Schedule.PeriodCount;
+            if (count >= current) return false;
+            bool HidesClass(TimetableCell cell) =>
+                cell.PeriodNumber > count && cell.PeriodNumber <= current && !cell.Value.IsBlank;
+            return semester.Timetable.Cells.Any(HidesClass) ||
+                semester.Overrides.Any(e => e.Timetable?.Values.Skip(count).Take(current - count).Any(v => !v.IsBlank) == true) ||
+                semester.Vacations.Any(v => v.Lessons.Any(l => l.PeriodNumber > count && l.PeriodNumber <= current) ||
+                    v.Supplementary?.Cells.Any(HidesClass) == true);
+        };
         Overrides.GetSemesterId = () => Session.Current.ActiveSemesterId;
         Vacations.GetSemesterId = () => Session.Current.ActiveSemesterId;
         Semesters = new(session, PublishSemester, () => CanReplace);
@@ -45,7 +58,12 @@ public sealed class ProfileRuntime
         }, Vacations.Get);
         Timetable.Editor.DateEditor = DateEditor;
         Timetable.Editor.Vacations = Vacations;
-        ScheduleEditor = new(Schedule, refresh);
+        ScheduleEditor = new(Schedule, () =>
+        {
+            if (Schedule.Current.PeriodCount != Timetable.VisiblePeriodCount)
+                Timetable.NotifyRestored(Schedule.Current.PeriodCount);
+            refresh();
+        });
     }
     public SemesterManagement Semesters { get; }
     public RuntimeDisplaySettings Display { get; }
@@ -104,14 +122,15 @@ public sealed class ProfileRuntime
         Vacations.RestoreValues(value.ActiveSemester.Vacations);
         Schedule.RestoreValue(value.Schedule);
         Timetable.RestoreValue(value.Timetable);
-        Timetable.NotifyRestored();
+        Timetable.NotifyRestored(value.Schedule.PeriodCount);
         _refresh();
     }
     private void Publish(ProfileSnapshot value)
     {
         RestoreValues(value);
         var failures = new List<Exception>();
-        foreach (var notify in new Action[] { Timetable.NotifyRestored, Display.NotifyRestored, Lunch.NotifyRestored, Semesters.NotifyRestored, _refresh })
+        foreach (var notify in new Action[] { () => Timetable.NotifyRestored(value.Schedule.PeriodCount),
+            Display.NotifyRestored, Lunch.NotifyRestored, Semesters.NotifyRestored, _refresh })
             try { notify(); } catch (Exception error) { failures.Add(error); }
         if (failures.Count != 0) throw new AggregateException(failures);
     }

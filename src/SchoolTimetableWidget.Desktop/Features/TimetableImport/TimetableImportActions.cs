@@ -1,4 +1,5 @@
 using System.Windows;
+using SchoolTimetableWidget.Core.Features.Periods;
 using SchoolTimetableWidget.Core.Features.TimetableImport;
 using SchoolTimetableWidget.Desktop.Features.Timetable;
 using SchoolTimetableWidget.Desktop.Infrastructure.Windows;
@@ -12,7 +13,9 @@ public sealed class TimetableImportActions(ISpreadsheetClipboard clipboard, Func
     {
         var semesterId = target.GetSemesterId?.Invoke();
         var baseline = target.CommittedTimetable;
-        return new(mode, next => semesterId == target.GetSemesterId?.Invoke() && target.TryReplaceTimetable(baseline, next), () => target.CommitError)
+        return new(mode, next => semesterId == target.GetSemesterId?.Invoke() &&
+            target.TryReplaceTimetable(baseline, baseline.WithFirstPeriodsFrom(next, PeriodSchedule.MinPeriods)),
+            () => target.CommitError)
         { TargetSemesterName = target.GetSemesterName?.Invoke() ?? "기본 학기" };
     }
 

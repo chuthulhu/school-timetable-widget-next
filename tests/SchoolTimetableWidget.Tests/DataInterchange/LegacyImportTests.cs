@@ -19,7 +19,7 @@ public class LegacyImportTests
         var result = LegacyTimetableImporter.Import(json);
         Assert.Equal(new(text, ""), result.Timetable[SchoolDay.Monday, 1].Value);
         Assert.Equal(new(text, ""), result.Timetable[SchoolDay.Monday, 2].Value);
-        Assert.Equal(35, result.Timetable.Cells.Count);
+        Assert.Equal(50, result.Timetable.Cells.Count);
         Assert.NotSame(result.Timetable[SchoolDay.Monday, 1], result.Timetable[SchoolDay.Monday, 2]);
         Assert.Equal(33, result.Reports.Count(r => r.Code == "MissingCell"));
         Assert.Equal(7, result.Reports.Count(r => r.Code == "MissingPeriod"));

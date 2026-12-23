@@ -36,6 +36,9 @@ public class ImportViewTests
             var selector = (ComboBox)window.FindName("CandidateSelector");
             Assert.Equal(2, selector.Items.Count); Assert.Equal(-1, selector.SelectedIndex);
             var apply = (Button)window.FindName("ApplyButton");
+            Assert.Equal("35셀 전체 적용", apply.Content);
+            Assert.Contains(Descendants<TextBlock>(apply), text => text.Text == "35셀 전체 적용");
+            Assert.Contains(Descendants<TextBlock>((FrameworkElement)window.Content), text => text.Text.Contains("기본 35셀 전체가 바뀌며"));
             Assert.False(apply.IsEnabled);
             selector.SelectedIndex = 1;
             Layout((FrameworkElement)window.Content);
@@ -43,7 +46,7 @@ public class ImportViewTests
             Assert.Equal(35, items.Items.Count);
             var fields = Descendants<TextBlock>(items).ToArray();
             Assert.Equal(70, fields.Length);
-            Assert.Equal(session.SelectedCandidate!.Timetable.Cells.SelectMany(c => new[] { c.Value.SubjectText, c.Value.ClassText }), fields.Select(t => t.Text));
+            Assert.Equal(session.SelectedCandidate!.Timetable.Cells.Take(35).SelectMany(c => new[] { c.Value.SubjectText, c.Value.ClassText }), fields.Select(t => t.Text));
             Assert.False(apply.IsEnabled);
             ((CheckBox)window.FindName("MappingConfirmation")).IsChecked = true;
             Drain(window);
@@ -51,7 +54,7 @@ public class ImportViewTests
             Assert.Same(session.ApplyCommand, apply.Command);
             apply.Command.Execute(null);
             Assert.True(session.IsClosed); Assert.True(session.IsApplied);
-            Assert.Equal(session.SelectedCandidate.Timetable.Cells.Select(c => c.Value), target.Cells.Select(c => c.Value));
+            Assert.Equal(session.SelectedCandidate.Timetable.Cells.Take(35).Select(c => c.Value), target.Cells.Select(c => c.Value));
         }
         finally { window.Close(); }
     });

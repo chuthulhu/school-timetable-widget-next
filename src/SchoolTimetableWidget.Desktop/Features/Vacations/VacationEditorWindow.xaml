@@ -107,7 +107,7 @@
                         <TextBlock Text="날짜"/><TextBlock Grid.Column="1" Text="교시"/>
                         <TextBlock Grid.Column="2" Text="교과"/><TextBlock Grid.Column="3" Text="반"/>
                     </Grid>
-                    <ItemsControl x:Name="LessonRows" ItemsSource="{Binding Lessons}">
+                    <ItemsControl x:Name="LessonRows" ItemsSource="{Binding VisibleLessons}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Grid Margin="0,3">
@@ -117,7 +117,7 @@
                                     </Grid.ColumnDefinitions>
                                     <DatePicker SelectedDate="{Binding Date}" Margin="0,0,8,0" VerticalAlignment="Top"
                                                 AutomationProperties.Name="수업 날짜"/>
-                                    <ComboBox Grid.Column="1" ItemsSource="{x:Static local:VacationLessonDraft.PeriodNumbers}"
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding DataContext.PeriodNumbers, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                               SelectedItem="{Binding PeriodNumber}" AutomationProperties.Name="교시"
                                               Margin="0,0,8,0" VerticalAlignment="Top" MinHeight="32"/>
                                     <TextBox Grid.Column="2" Style="{StaticResource CellInput}" Margin="0,0,8,0"

@@ -21,13 +21,13 @@ public class VacationResolutionTests
         new TimetableCell(c.Day, c.PeriodNumber, new($"{name} {c.Day}", $"{c.PeriodNumber}반"))));
 
     [Theory]
-    [InlineData("none", "none", "기본 Wednesday", WeeklyTimetable.PeriodCount, false)]
+    [InlineData("none", "none", "기본 Wednesday", PeriodSchedule.MinPeriods, false)]
     [InlineData("none", "empty", "", 0, true)]
-    [InlineData("none", "classes", "보충 Wednesday", WeeklyTimetable.PeriodCount, false)]
-    [InlineData("link", "none", "기본 Friday", WeeklyTimetable.PeriodCount, false)]
-    [InlineData("link", "empty", "기본 Friday", WeeklyTimetable.PeriodCount, false)]
-    [InlineData("link", "classes", "보충 Friday", WeeklyTimetable.PeriodCount, false)]
-    [InlineData("direct", "none", "직접", WeeklyTimetable.PeriodCount, false)]
+    [InlineData("none", "classes", "보충 Wednesday", PeriodSchedule.MinPeriods, false)]
+    [InlineData("link", "none", "기본 Friday", PeriodSchedule.MinPeriods, false)]
+    [InlineData("link", "empty", "기본 Friday", PeriodSchedule.MinPeriods, false)]
+    [InlineData("link", "classes", "보충 Friday", PeriodSchedule.MinPeriods, false)]
+    [InlineData("direct", "none", "직접", PeriodSchedule.MinPeriods, false)]
     [InlineData("direct", "empty", "직접", 2, false)]
     [InlineData("direct", "classes", "직접", 2, false)]
     public void OnlyRequestedColumnChangesAndScheduleIsIndependent(string form, string range,
@@ -166,7 +166,7 @@ public class VacationResolutionTests
         var lesson = new VacationLesson(Wednesday, 1, new("수업", ""));
         Assert.Throws<ArgumentException>(() => new VacationPeriod(id, "방학", Wednesday, Wednesday, null, [lesson]));
         Assert.Empty(new VacationPeriod(id, "방학", Wednesday, Wednesday, Base, null).Lessons);
-        foreach (var period in new[] { 0, WeeklyTimetable.PeriodCount + 1 })
+        foreach (var period in new[] { 0, WeeklyTimetable.MaxPeriodCount + 1 })
             Assert.Throws<ArgumentOutOfRangeException>(() => new VacationLesson(Wednesday, period, lesson.Value));
         foreach (var date in new[] { Winter.End.AddDays(-1), Winter.End })
             Assert.Throws<ArgumentException>(() => new VacationLesson(date, 1, lesson.Value));

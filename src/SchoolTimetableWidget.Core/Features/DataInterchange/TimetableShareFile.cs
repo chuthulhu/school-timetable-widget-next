@@ -10,6 +10,8 @@ namespace SchoolTimetableWidget.Core.Features.DataInterchange;
 public static class TimetableShareFile
 {
     public const int MaximumBytes = DataJson.MaximumBytes;
+    private const int VersionOnePeriods = 7;
+    private const int VersionOneCells = VersionOnePeriods * WeeklyTimetable.DayCount;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     public static byte[] Export(TimetableDataPackage package)
@@ -19,7 +21,7 @@ public static class TimetableShareFile
         try
         {
             long textBytes = 0;
-            foreach (var cell in package.Timetable?.Cells ?? [])
+            foreach (var cell in package.Timetable?.Cells.Take(VersionOneCells) ?? [])
             {
                 textBytes += StrictUtf8.GetByteCount(cell.Value.SubjectText);
                 textBytes += StrictUtf8.GetByteCount(cell.Value.ClassText);
@@ -35,7 +37,7 @@ public static class TimetableShareFile
             if (package.Timetable is { } timetable)
             {
                 writer.WriteStartArray("timetable");
-                foreach (var cell in timetable.Cells)
+                foreach (var cell in timetable.Cells.Take(VersionOneCells))
                 {
                     writer.WriteStartObject();
                     writer.WriteString("schoolDay", cell.Day.ToString());
@@ -49,7 +51,7 @@ public static class TimetableShareFile
             if (package.Schedule is { } schedule)
             {
                 writer.WriteStartArray("periodSchedule");
-                foreach (var period in schedule.Periods)
+                foreach (var period in schedule.Periods.Take(VersionOnePeriods))
                 {
                     writer.WriteStartObject();
                     writer.WriteNumber("periodNumber", period.PeriodNumber);
@@ -87,7 +89,7 @@ public static class TimetableShareFile
 
     private static WeeklyTimetable ReadTimetable(JsonElement value)
     {
-        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != WeeklyTimetable.CellCount)
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != VersionOneCells)
             throw new FormatException("공유 시간표는 완전한 35셀이 필요합니다.");
         var cells = new List<TimetableCell>();
         foreach (var entry in value.EnumerateArray())
@@ -108,7 +110,7 @@ public static class TimetableShareFile
 
     private static PeriodSchedule ReadSchedule(JsonElement value)
     {
-        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 7)
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != VersionOnePeriods)
             throw new FormatException("공유 일과 시각은 완전한 7교시가 필요합니다.");
         var periods = new List<PeriodDefinition>();
         foreach (var entry in value.EnumerateArray())

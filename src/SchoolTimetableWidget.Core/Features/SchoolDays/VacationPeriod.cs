@@ -1,3 +1,4 @@
+using SchoolTimetableWidget.Core.Features.Periods;
 using SchoolTimetableWidget.Core.Features.Timetable;
 
 namespace SchoolTimetableWidget.Core.Features.SchoolDays;
@@ -5,7 +6,7 @@ namespace SchoolTimetableWidget.Core.Features.SchoolDays;
 public sealed class VacationPeriod
 {
     public VacationPeriod(Guid vacationId, string name, DateOnly start, DateOnly end,
-        WeeklyTimetable? supplementary, IEnumerable<VacationLesson>? lessons = null)
+        WeeklyTimetable? supplementary, IEnumerable<VacationLesson>? lessons = null, PeriodSchedule? schedule = null)
     {
         if (vacationId == Guid.Empty) throw new ArgumentException("Invalid vacation ID.", nameof(vacationId));
         ArgumentNullException.ThrowIfNull(name);
@@ -25,6 +26,7 @@ public sealed class VacationPeriod
         Start = start;
         End = end;
         Supplementary = supplementary;
+        Schedule = schedule;
         Lessons = Array.AsReadOnly(rows.OrderBy(row => row.Date).ThenBy(row => row.PeriodNumber).ToArray());
     }
 
@@ -33,11 +35,14 @@ public sealed class VacationPeriod
     public DateOnly Start { get; }
     public DateOnly End { get; }
     public WeeklyTimetable? Supplementary { get; }
+    public PeriodSchedule? Schedule { get; }
     public IReadOnlyList<VacationLesson> Lessons { get; }
     public bool IsEmpty => Supplementary is null;
     public bool Contains(DateOnly date) => Start <= date && date <= End;
     public VacationPeriod WithSupplementary(WeeklyTimetable value) =>
-        new(VacationId, Name, Start, End, value, Lessons);
+        new(VacationId, Name, Start, End, value, Lessons, Schedule);
     public VacationPeriod WithLessons(IEnumerable<VacationLesson> lessons) =>
-        new(VacationId, Name, Start, End, Supplementary, lessons);
+        new(VacationId, Name, Start, End, Supplementary, lessons, Schedule);
+    public VacationPeriod WithSchedule(PeriodSchedule? schedule) =>
+        new(VacationId, Name, Start, End, Supplementary, Lessons, schedule);
 }

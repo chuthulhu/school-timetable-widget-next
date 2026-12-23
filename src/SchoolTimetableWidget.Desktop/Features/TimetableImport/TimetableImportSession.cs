@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SchoolTimetableWidget.Core.Features.Periods;
 using SchoolTimetableWidget.Core.Features.Timetable;
 using SchoolTimetableWidget.Core.Features.TimetableImport;
 using SchoolTimetableWidget.Desktop.Features.Timetable;
@@ -53,7 +54,9 @@ public sealed class TimetableImportSession : ObservableObject
         }
     }
     public WeeklyTimetableViewModel? Preview => _preview;
-    public string Evidence => SelectedCandidate?.Evidence ?? "가져올 후보를 선택하면 35셀 미리보기가 표시됩니다.";
+    public int ImportCellCount => PeriodSchedule.MinPeriods * WeeklyTimetable.DayCount;
+    public string ApplyLabel => $"{ImportCellCount}셀 전체 적용";
+    public string Evidence => SelectedCandidate?.Evidence ?? $"가져올 후보를 선택하면 {ImportCellCount}셀 미리보기가 표시됩니다.";
     public bool MappingConfirmed
     {
         get => _mappingConfirmed;

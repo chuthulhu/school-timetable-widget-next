@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
+using SchoolTimetableWidget.Core.Features.Periods;
 using SchoolTimetableWidget.Core.Features.SchoolDays;
 using SchoolTimetableWidget.Core.Features.Timetable;
 using SchoolTimetableWidget.Desktop.Features.Persistence;
@@ -16,6 +17,33 @@ namespace SchoolTimetableWidget.Tests.Vacations;
 
 public class VacationEditorTests
 {
+    [Fact]
+    public void VisibleLessonListAndChoicesFollowSemesterWhileHiddenLessonSurvivesApply() => HighlightTestDispatcher.Run(() =>
+    {
+        var vacation = Winter.WithSupplementary(WeeklyTimetable.Empty()).WithLessons(
+            [new(Today, 9, new("보이는 수업", "")), new(Today, 10, new("숨긴 수업", ""))]);
+        var target = new RuntimeVacations([vacation]);
+        var session = new VacationEditSession(target, WeeklyTimetable.Empty(), () => Today, visiblePeriodCount: 9);
+        var window = new VacationEditorWindow(session);
+        try
+        {
+            var root = (FrameworkElement)window.Content;
+            root.Measure(new Size(800, 1000)); root.Arrange(new Rect(0, 0, 800, 1000)); root.UpdateLayout(); Drain(window);
+            Assert.Equal(9, ((ItemsControl)window.FindName("TimetableRows")).Items.Count);
+            var lessons = (ItemsControl)window.FindName("LessonRows");
+            Assert.Single(lessons.Items.Cast<object>());
+            var row = (Grid)VisualTreeHelper.GetChild(lessons.ItemContainerGenerator.ContainerFromIndex(0), 0);
+            var periods = Assert.Single(row.Children.OfType<ComboBox>());
+            Assert.Equal(Enumerable.Range(1, 9), periods.Items.Cast<int>());
+            Assert.Equal(9, periods.SelectedItem);
+            session.Selected!.Rows[0].SubjectText = "수정";
+            Click(window, "ApplyButton");
+            Assert.True(session.IsApplied);
+            Assert.Equal(new[] { 9, 10 }, target.Items[0].Lessons.Select(lesson => lesson.PeriodNumber));
+        }
+        finally { window.Close(); }
+    });
+
     private static readonly DateOnly Today = new(2026, 12, 31);
     private static readonly VacationPeriod Winter = new(Guid.NewGuid(), "겨울", Today, new(2027, 2, 28), null, null);
 
@@ -131,10 +159,10 @@ public class VacationEditorTests
         draft.AddLesson();
         first = Assert.Single(draft.Lessons);
         Assert.Equal(draft.Start, first.Date);
-        first.PeriodNumber = WeeklyTimetable.PeriodCount;
+        first.PeriodNumber = PeriodSchedule.MinPeriods;
         draft.AddLesson();
         Assert.Equal(first.Date, draft.Lessons[1].Date);
-        Assert.Equal(WeeklyTimetable.PeriodCount, draft.Lessons[1].PeriodNumber);
+        Assert.Equal(PeriodSchedule.MinPeriods, draft.Lessons[1].PeriodNumber);
         draft.Lessons[1].Date = null;
         draft.Lessons[1].PeriodNumber = 2;
         draft.AddLesson();
@@ -162,7 +190,7 @@ public class VacationEditorTests
             case "duplicate": row.Date = draft.Start; break;
             case "blank": row.SubjectText = ""; break;
             case "zero": row.PeriodNumber = 0; break;
-            case "tooMany": row.PeriodNumber = WeeklyTimetable.PeriodCount + 1; break;
+            case "tooMany": row.PeriodNumber = PeriodSchedule.MinPeriods + 1; break;
             case "shortened": draft.End = date.AddDays(-1).ToDateTime(TimeOnly.MinValue); break;
         }
         session.Add();
@@ -296,12 +324,12 @@ public class VacationEditorTests
         Assert.Equal(WeeklyTimetable.DayCount, days.Items.Count);
         days.SelectedIndex = (int)SchoolDay.Friday; Drain(window);
         var rows = (ItemsControl)window.FindName("TimetableRows");
-        Assert.Equal(WeeklyTimetable.PeriodCount, rows.Items.Count);
+        Assert.Equal(PeriodSchedule.MinPeriods, rows.Items.Count);
         var root = (FrameworkElement)window.Content;
         root.Measure(new Size(800, 680)); root.Arrange(new Rect(0, 0, 800, 680)); root.UpdateLayout(); Drain(window);
         var lesson = (Grid)VisualTreeHelper.GetChild(lessons.ItemContainerGenerator.ContainerFromIndex(0), 0);
         var period = Assert.Single(lesson.Children.OfType<ComboBox>());
-        Assert.Equal(Enumerable.Range(1, WeeklyTimetable.PeriodCount), period.Items.Cast<int>());
+        Assert.Equal(Enumerable.Range(1, PeriodSchedule.MinPeriods), period.Items.Cast<int>());
         Assert.Equal(1, period.SelectedItem);
         var date = Assert.Single(lesson.Children.OfType<DatePicker>());
         Assert.Equal(session.Selected!.Start, date.SelectedDate);

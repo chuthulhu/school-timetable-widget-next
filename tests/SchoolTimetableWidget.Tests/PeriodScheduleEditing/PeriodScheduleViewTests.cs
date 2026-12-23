@@ -20,6 +20,36 @@ namespace SchoolTimetableWidget.Tests.PeriodScheduleEditing;
 public class PeriodScheduleViewTests
 {
     [Fact]
+    public void AddAndRemoveButtonsFollowDraftCountAndShowNonblockingNotice() => HighlightTestDispatcher.Run(() =>
+    {
+        var runtime = new RuntimePeriodSchedule(VariablePeriodEditorTests.Schedule(8)) { HasHiddenContent = count => count < 8 };
+        var session = new PeriodScheduleEditor(runtime, () => { }).CreateSession();
+        var window = new PeriodScheduleEditorWindow(session);
+        try
+        {
+            Layout((FrameworkElement)window.Content);
+            Click(window, "RemovePeriodButton"); Drain(window);
+            Assert.Equal(7, ((ItemsControl)window.FindName("PeriodRows")).Items.Count);
+            Assert.False(((Button)window.FindName("RemovePeriodButton")).IsEnabled);
+            Assert.NotEmpty(((TextBlock)window.FindName("HiddenContentNotice")).Text);
+            var body = Assert.Single(Descendants<ScrollViewer>((FrameworkElement)window.Content),
+                scroll => scroll.Content == window.FindName("PeriodRows"));
+            body.MaxHeight = 250;
+            Layout((FrameworkElement)window.Content);
+            Click(window, "AddPeriodButton"); Click(window, "AddPeriodButton"); Click(window, "AddPeriodButton"); Drain(window);
+            Layout((FrameworkElement)window.Content);
+            Assert.True(body.ScrollableHeight > 0);
+            Assert.Equal(body.ScrollableHeight, body.VerticalOffset);
+            Assert.Equal(10, ((ItemsControl)window.FindName("PeriodRows")).Items.Count);
+            Assert.False(((Button)window.FindName("AddPeriodButton")).IsEnabled);
+            Assert.Empty(((TextBlock)window.FindName("HiddenContentNotice")).Text);
+            Click(window, "ApplyButton");
+            Assert.True(session.IsApplied);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public void SevenReadOnlyNumbersAndFourteenBoundInputsRetainInvalidDraftAndAllowCorrection() => HighlightTestDispatcher.Run(() =>
     {
         var runtime = new RuntimePeriodSchedule(PeriodScheduleContractTests.Default());

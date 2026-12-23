@@ -22,7 +22,11 @@ public sealed class TimetableDataPackage
         if (!useTimetable && !useSchedule) throw new ArgumentException("가져올 항목을 선택해 주세요.");
         if (useTimetable && Timetable is null || useSchedule && Schedule is null)
             throw new ArgumentException("선택한 항목이 가져올 데이터에 없습니다.");
-        return new(target.SemesterId, target.DisplayName, useTimetable ? Timetable! : target.Timetable,
-            useSchedule ? Schedule! : target.Schedule, target.Overrides, target.Vacations);
+        var timetable = useTimetable
+            ? target.Timetable.WithFirstPeriodsFrom(Timetable!, PeriodSchedule.MinPeriods) : target.Timetable;
+        var schedule = useSchedule ? Schedule! : target.Schedule;
+        if (schedule.PeriodCount < target.Schedule.PeriodCount)
+            schedule = new(schedule.Periods.Concat(target.Schedule.Periods.Skip(schedule.PeriodCount)));
+        return new(target.SemesterId, target.DisplayName, timetable, schedule, target.Overrides, target.Vacations);
     }
 }

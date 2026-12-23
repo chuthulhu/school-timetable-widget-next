@@ -11,8 +11,72 @@ namespace SchoolTimetableWidget.Tests.DataInterchange;
 
 public class TimetableSharingTests
 {
+    [Theory]
+    [InlineData(7, false)] [InlineData(9, false)] [InlineData(9, true)]
+    public void VersionOneApplyPreservesAllHigherRowsIncludingHiddenRows(int visible, bool useSchedule)
+    {
+        var week = WeeklyTimetable.Empty().WithCellValue(SchoolDay.Monday, 8, new("eight", ""))
+            .WithCellValue(SchoolDay.Friday, 10, new("", "ten"));
+        var schedule = SchoolDays.VariablePeriodTests.Schedule(visible);
+        var target = new SemesterSet(Guid.NewGuid(), "학기", week, schedule, []);
+        var package = TimetableShareFile.Import(TimetableShareFile.Export(new(Week(), Schedule())));
+        var next = package.ApplyTo(target, true, useSchedule);
+        Assert.Equal(package.Timetable!.Cells.Take(35).Select(c => c.Value), next.Timetable.Cells.Take(35).Select(c => c.Value));
+        Assert.Equal(week.Cells.Skip(35).Select(c => c.Value), next.Timetable.Cells.Skip(35).Select(c => c.Value));
+        if (useSchedule)
+        {
+            Assert.Equal(package.Schedule!.Periods, next.Schedule.Periods.Take(7));
+            Assert.Equal(schedule.Periods.Skip(7), next.Schedule.Periods.Skip(7));
+        }
+        else Assert.Same(schedule, next.Schedule);
+    }
+
+    [Fact]
+    public void VersionOneTimesCannotOverlapOrEraseRetainedPeriods()
+    {
+        var target = new SemesterSet(Guid.NewGuid(), "학기", Week(), SchoolDays.VariablePeriodTests.Schedule(10), []);
+        var package = new TimetableDataPackage(null, Schedule());
+        var changed = package.ApplyTo(target, false, true);
+        Assert.Same(target.Timetable, changed.Timetable);
+        Assert.Equal(package.Schedule!.Periods.Concat(target.Schedule.Periods.Skip(7)), changed.Schedule.Periods);
+        var late = new PeriodSchedule(DefaultPeriodSchedule.Periods.Take(6).Append(new(7, new(16, 30), new(17, 20))));
+        Assert.Throws<ArgumentException>(() => new TimetableDataPackage(Week(), late).ApplyTo(target, true, true));
+    }
+
+    [Fact]
+    public void VersionOneExportContainsOnlyItsSevenRowsAndSevenTimes()
+    {
+        var week = Week().WithCellValue(SchoolDay.Friday, 10, new("hidden", ""));
+        var schedule = new PeriodSchedule(Enumerable.Range(1, 10).Select(p =>
+            new PeriodDefinition(p, new TimeOnly(7 + p, 0), new TimeOnly(7 + p, 45))));
+        var node = JsonNode.Parse(TimetableShareFile.Export(new(week, schedule)))!;
+        Assert.Equal(1, (int)node["shareFileVersion"]!);
+        Assert.Equal(35, node["timetable"]!.AsArray().Count);
+        Assert.Equal(7, node["periodSchedule"]!.AsArray().Count);
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void VersionOneStillRejectsAnEighthCompleteRowOrSchedule(bool schedule)
+    {
+        var node = JsonNode.Parse(TimetableShareFile.Export(new(Week(), Schedule())))!;
+        var rows = node[schedule ? "periodSchedule" : "timetable"]!.AsArray();
+        foreach (var row in rows.Take(schedule ? 1 : 5).ToArray())
+        {
+            var extra = row!.DeepClone();
+            extra["periodNumber"] = 8;
+            if (schedule)
+            {
+                extra["start"] = "17:00:00.0000000";
+                extra["end"] = "17:45:00.0000000";
+            }
+            rows.Add(extra);
+        }
+        Assert.Throws<FormatException>(() => TimetableShareFile.Import(Encoding.UTF8.GetBytes(node.ToJsonString())));
+    }
+
     internal static WeeklyTimetable Week(string subject = " 물리\r\n😀 e\u0301 ", string classText = "3-2") =>
-        new(WeeklyTimetable.Empty().Cells.Select(c => new TimetableCell(c.Day, c.PeriodNumber, new(subject, classText))));
+        new(WeeklyTimetable.Empty().Cells.Take(35).Select(c => new TimetableCell(c.Day, c.PeriodNumber, new(subject, classText))));
     internal static PeriodSchedule Schedule() => new(DefaultPeriodSchedule.Periods.Select(p =>
         new PeriodDefinition(p.PeriodNumber, p.Start.Add(TimeSpan.FromTicks(123)), p.End.Add(TimeSpan.FromTicks(456)))));
 

@@ -9,7 +9,7 @@ public static class CurrentPeriodResolver
     /// Returns a period number on Monday-Friday in [Start, End), otherwise null.
     /// Definitions must have unique numbers and non-overlapping intervals. Input order
     /// is irrelevant; gaps and touching endpoints are supported. This calculation API
-    /// does not validate completeness of a saved seven-period profile.
+    /// does not validate completeness of a saved schedule.
     /// </summary>
     /// <exception cref="ArgumentException">
     /// Definitions contain a null entry, duplicate number or overlapping intervals,

@@ -1,7 +1,9 @@
 # Feature Map
 
 The 2026-12-23 update adds vacation periods and weekday substitution
-([ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md)).
+([ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md)) and variable
+semester length ([ADR 0040](adr/0040-variable-period-count.md)). Vacation times
+can be stored and resolved. Their editor and the wider import/share formats are pending.
 [Continuity](CONTINUITY.md) records the automated checks. Native checks have not been
 performed for this change.
 [Product Contract](PRODUCT-CONTRACT.md) and [Accepted ADRs](adr/README.md) define the
@@ -13,9 +15,9 @@ requirements; this page tracks delivery, not approval. Historical progression is
 | Feature | Current boundary / evidence |
 | --- | --- |
 | Windows WPF solution and CLI bootstrap | Three projects; [Development](DEVELOPMENT.md) |
-| Mon–Fri × seven independent cells | Lossless Subject/Class, plain text, editing and layout-stable highlight; [Editing](TIMETABLE-EDITING-FOUNDATION.md) |
-| School/Canonical bulk import and template copy | Strict quoted TSV, candidate/mapping preview, captured semester Base-only Apply; [Bulk](TIMETABLE-BULK-INPUT.md) |
-| Base period editing | Complete chronological seven-period validation and durable Apply; [Periods](PERIOD-SCHEDULE-EDITING.md), [Persistence](PERSISTENCE.md) |
+| Mon–Fri × 7–10 periods | Independent subject/class cells, hidden rows retained, aligned scrolling and stable highlight. [Editing](TIMETABLE-EDITING-FOUNDATION.md) |
+| School/Canonical bulk import and template copy | Seven-period TSV and preview. Apply keeps later base rows, dates and vacations. [Bulk](TIMETABLE-BULK-INPUT.md) |
+| Base period editing | Add or remove the final period, warn before hiding classes, validate and save the whole schedule. [Periods](PERIOD-SCHEDULE-EDITING.md), [Persistence](PERSISTENCE.md) |
 | Current Status Header/countdown/date/highlight | Shared snapshot, six Core states including Vacation, active periods with exact [start,end) boundaries, no tick-driven geometry changes. [Architecture](ARCHITECTURE.md) |
 | KRISS Application Clock synchronization | IMPLEMENTED / AUTOMATED AND NETWORK VERIFIED; immediate PC fallback, bounded multi-sample NTP, atomic monotonic KST reference, last-good retention, single-flight retry and Windows resume; [policy/evidence](KRISS-TIME-SYNC.md) |
 | Date timetable/period overrides and lunch | Inherited day, live weekday link or direct day, independent period times and global default-OFF lunch. [Overrides](DATE-OVERRIDES.md) |

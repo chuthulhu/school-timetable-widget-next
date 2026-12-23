@@ -1,3 +1,4 @@
+using SchoolTimetableWidget.Core.Features.Periods;
 using SchoolTimetableWidget.Core.Features.SchoolDays;
 using SchoolTimetableWidget.Core.Features.Semesters;
 using SchoolTimetableWidget.Core.Features.Timetable;
@@ -14,6 +15,27 @@ namespace SchoolTimetableWidget.Tests.Vacations;
 
 public class VacationRuntimeTests
 {
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void DetachingVisibleLinkedCellKeepsAllHiddenSourceRows(bool supplementary)
+    {
+        var week = WeeklyTimetable.Empty().WithCellValue(SchoolDay.Friday, 10, new("숨긴 금요일", "반"));
+        var vacation = supplementary ? new VacationPeriod(Guid.NewGuid(), "방학", Wednesday, Wednesday, week) : null;
+        var semester = new SemesterSet(Guid.NewGuid(), "학기", week, DayFixtures.Schedule(), [Link],
+            vacation is null ? [] : [vacation]);
+        var runtime = new ProfileRuntime(new(new Store(new([semester], semester.SemesterId, false))), () => { }, _ => { });
+        runtime.Timetable.UpdateCurrent(Wednesday, null);
+        var column = runtime.Timetable.Columns[2];
+        Assert.Equal(7, column.Cells.Count);
+        var session = runtime.Timetable.Editor.BeginEdit(column.Cells[0]);
+        session.SubjectText = "직접 수정";
+        Assert.True(session.TryApply());
+        var saved = runtime.Overrides.Get(Wednesday)!;
+        Assert.Null(saved.TimetableSourceDay);
+        Assert.Equal("숨긴 금요일", saved.Timetable![10].SubjectText);
+        Assert.Same(Link.Schedule, saved.Schedule);
+    }
+
     private static readonly DateOnly Wednesday = DayFixtures.Monday.AddDays(2);
     private static readonly VacationPeriod Empty = new(Guid.NewGuid(), "방학", Wednesday, Wednesday, null, null);
     private static readonly VacationPeriod Classes = new(Guid.NewGuid(), "가을방학", DayFixtures.Monday,
@@ -269,7 +291,7 @@ public class VacationRuntimeTests
         var vm = runtime.Timetable;
         vm.UpdateCurrent(Wednesday, null);
         var expected = DayTimetable.FromBase(vacation?.Supplementary ?? initial.Timetable, SchoolDay.Friday);
-        Assert.Equal(expected.Values, vm.Columns[2].Cells.Select(c => c.Value));
+        Assert.Equal(expected.Values.Take(7), vm.Columns[2].Cells.Select(c => c.Value));
         Assert.Null(vm.Editor.GetEditBlock(vm.Cells[2]));
         var edit = vm.Editor.BeginEdit(vm.Cells[2]);
         Assert.Equal("편집 대상: 2026년 09월 09일 (금요일 시간표 연결 중)\n수요일 1교시\n적용하면 이 날짜만 따로 바뀝니다.", edit.TargetLabel);
@@ -310,7 +332,7 @@ public class VacationRuntimeTests
         Assert.Same(changed, runtime.Vacations.Get(Wednesday));
         Assert.Equal(Classes.VacationId, changed.VacationId);
         Assert.Same(Assert.Single(Classes.Lessons), Assert.Single(changed.Lessons));
-        Assert.Equal(Enumerable.Range(1, WeeklyTimetable.PeriodCount),
+        Assert.Equal(Enumerable.Range(1, PeriodSchedule.MinPeriods),
             runtime.Resolve(Classes.End).ActivePeriods.Select(p => p.PeriodNumber));
         Assert.Equal(new("보충", "B"), changed.Supplementary![SchoolDay.Friday, 1].Value);
         Assert.Equal(changed.Supplementary[SchoolDay.Friday, 1].Value, vm.Cells[4].Value);

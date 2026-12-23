@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using SchoolTimetableWidget.Core.Features.Periods;
 using SchoolTimetableWidget.Core.Features.Timetable;
 
 namespace SchoolTimetableWidget.Core.Features.TimetableImport;
@@ -18,7 +19,7 @@ public static class SchoolTimetableImporter
                 if (DayLengths(table, row, column) is { } lengths) signatures.Add((row, column, lengths));
         if (signatures.Count != 1)
             throw new FormatException(signatures.Count == 0
-                ? "월~금 다섯 요일의 교시 머리글(요일마다 1부터 이어지는 숫자, 최대 7교시)을 찾지 못했습니다. 머리글과 교과/반 행을 함께 복사해 주세요."
+                ? $"월~금 다섯 요일의 교시 머리글(요일마다 1부터 이어지는 숫자, 최대 {PeriodSchedule.MinPeriods}교시)을 찾지 못했습니다. 머리글과 교과/반 행을 함께 복사해 주세요."
                 : "교시 머리글 영역이 여러 개입니다. 시간표 영역 하나만 복사하거나 표준 양식을 사용해 주세요.");
 
         var (headerRow, start, dayLengths) = signatures[0];
@@ -56,7 +57,7 @@ public static class SchoolTimetableImporter
                 (!explicitPair && !mergedIdentity ? " · 행 구분 표시 없음: 교과/반 순서를 확인해 주세요" : "");
             var subjectRow = row;
             var week = new WeeklyTimetable(
-                from period in Enumerable.Range(1, 7)
+                from period in Enumerable.Range(1, PeriodSchedule.MinPeriods)
                 from day in Enum.GetValues<SchoolDay>()
                 let column = start + offsets[(int)day] + period - 1
                 // A period the source day does not have imports as an empty slot.
@@ -79,7 +80,7 @@ public static class SchoolTimetableImporter
         for (var day = 0; day < 5; day++)
         {
             var length = 0;
-            while (length < 7 && column < table.ColumnCount &&
+            while (length < PeriodSchedule.MinPeriods && column < table.ColumnCount &&
                 Header(table[row, column]) == (length + 1).ToString(CultureInfo.InvariantCulture)) { length++; column++; }
             if (length == 0) return null;
             lengths[day] = length;
@@ -90,7 +91,7 @@ public static class SchoolTimetableImporter
 
     private static string ShortDayNotice(int[] lengths)
     {
-        var shortDays = Enumerable.Range(0, 5).Where(day => lengths[day] < 7)
+        var shortDays = Enumerable.Range(0, 5).Where(day => lengths[day] < PeriodSchedule.MinPeriods)
             .Select(day => $"{Days[day]} {lengths[day]}교시까지").ToArray();
         return shortDays.Length == 0 ? "" : string.Join(", ", shortDays) + ": 이후 교시는 빈 칸 · ";
     }

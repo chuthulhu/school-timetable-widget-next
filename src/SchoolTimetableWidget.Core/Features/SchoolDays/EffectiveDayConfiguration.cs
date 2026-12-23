@@ -6,25 +6,30 @@ namespace SchoolTimetableWidget.Core.Features.SchoolDays;
 public sealed record EffectiveDayConfiguration
 {
     internal EffectiveDayConfiguration(DateOnly date, WeeklyTimetable timetable,
-        PeriodSchedule schedule, DateSpecificOverride? dateOverride, VacationPeriod? vacation)
+        PeriodSchedule baseSchedule, DateSpecificOverride? dateOverride, VacationPeriod? vacation)
     {
         Date = date;
         Timetable = timetable;
-        Schedule = schedule;
+        VisiblePeriodCount = baseSchedule.PeriodCount;
+        Schedule = dateOverride?.Schedule ?? vacation?.Schedule ?? baseSchedule;
         DateOverride = dateOverride;
         Vacation = vacation;
-        ActivePeriods = schedule.Periods;
-        if (vacation is not null && date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
+        if (vacation is null && Schedule.PeriodCount == PeriodSchedule.MinPeriods)
         {
-            var day = (SchoolDay)((int)date.DayOfWeek - 1);
-            ActivePeriods = Array.AsReadOnly(schedule.Periods
-                .Where(p => !timetable[day, p.PeriodNumber].Value.IsBlank).ToArray());
+            ActivePeriods = Schedule.Periods;
+            return;
         }
+        var weekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+        var day = (SchoolDay)((int)date.DayOfWeek - 1);
+        ActivePeriods = Array.AsReadOnly(Schedule.Periods.Take(VisiblePeriodCount)
+            .Where(p => weekend || (vacation is null && p.PeriodNumber <= PeriodSchedule.MinPeriods)
+                || !timetable[day, p.PeriodNumber].Value.IsBlank).ToArray());
     }
     public Guid? SemesterId { get; init; }
     public DateOnly Date { get; }
     public WeeklyTimetable Timetable { get; }
     public PeriodSchedule Schedule { get; }
+    public int VisiblePeriodCount { get; }
     public DateSpecificOverride? DateOverride { get; }
     public VacationPeriod? Vacation { get; }
     public bool IsVacationDay => ActivePeriods.Count == 0;
@@ -38,7 +43,7 @@ public static class EffectiveDayResolver
     {
         ArgumentNullException.ThrowIfNull(baseSchedule);
         return new(date, ProjectTimetable(date, baseTimetable, dateOverride, vacation),
-            dateOverride?.Schedule ?? baseSchedule, dateOverride, vacation);
+            baseSchedule, dateOverride, vacation);
     }
 
     public static WeeklyTimetable ProjectTimetable(WeeklyTimetable baseTimetable, DateSpecificOverride? dateOverride,
@@ -74,7 +79,7 @@ public static class EffectiveDayResolver
                 if (lesson.Date == date) day = day.WithCell(lesson.PeriodNumber, lesson.Value);
         }
         else if (vacation is not null)
-            day = new(Enumerable.Repeat(new TimetableCellValue("", ""), WeeklyTimetable.PeriodCount));
+            day = new(Enumerable.Repeat(new TimetableCellValue("", ""), WeeklyTimetable.MaxPeriodCount));
         else return baseTimetable;
 
         return new(baseTimetable.Cells.Select(cell => cell.Day == target

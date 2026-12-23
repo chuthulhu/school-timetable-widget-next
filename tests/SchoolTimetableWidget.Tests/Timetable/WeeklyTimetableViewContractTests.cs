@@ -118,6 +118,38 @@ public class WeeklyTimetableViewContractTests
     });
 
     [Fact]
+    public void TenRowsAlignWithWeekdaysWhenScrollBarAppearsAndDisappears() => OnDispatcher(() =>
+    {
+        var model = new WeeklyTimetableViewModel(WeeklyTimetable.Empty(), visiblePeriodCount: 10);
+        model.UpdateCurrent(new(2026, 9, 7), null);
+        var view = new WeeklyTimetableView { DataContext = model };
+        var scroll = Assert.IsType<ScrollViewer>(view.FindName("TimetableBodyScroll"));
+        foreach (var height in new[] { 900, 300, 900 })
+        {
+            Drain(view);
+            view.Measure(new Size(800, height));
+            view.Arrange(new Rect(0, 0, 800, height));
+            view.UpdateLayout();
+            Drain(view);
+            Assert.Equal(height == 300, scroll.ScrollableHeight > 0);
+            var body = Assert.Single(Descendants<UniformGrid>(Items(view, "BodyCells")));
+            var days = Assert.Single(Descendants<UniformGrid>(Items(view, "WeekdayHeaders")));
+            var periods = Assert.Single(Descendants<UniformGrid>(Items(view, "PeriodHeaders")));
+            Assert.Equal(10, periods.Rows);
+            Assert.Equal(10, body.Rows);
+            Assert.Equal(50, body.Children.Count);
+            for (var i = 0; i < body.Children.Count; i++)
+            {
+                var slot = (FrameworkElement)body.Children[i];
+                var day = (FrameworkElement)days.Children[i % 5];
+                Assert.Equal(day.TranslatePoint(new(), view).X, slot.TranslatePoint(new(), view).X, 5);
+                Assert.Equal(day.ActualWidth, slot.ActualWidth, 5);
+                Assert.Equal(periods.Children[i / 5].TranslatePoint(new(), view).Y, slot.TranslatePoint(new(), view).Y, 5);
+            }
+        }
+    });
+
+    [Fact]
     public void MoreLinesIncreaseContentMinimumInsteadOfBeingTrimmed() => OnDispatcher(() =>
     {
         var view = new WeeklyTimetableView { DataContext = new WeeklyTimetableViewModel(WeeklyTimetable.Empty()) };

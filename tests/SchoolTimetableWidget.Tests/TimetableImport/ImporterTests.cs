@@ -19,7 +19,7 @@ public class ImporterTests
         {
             Assert.Contains($"교사 {teacher + 1}", candidates[teacher].Label);
             var week = candidates[teacher].Timetable;
-            Assert.Equal(35, week.Cells.Count);
+            Assert.Equal(50, week.Cells.Count);
             for (var i = 0; i < 35; i++)
             {
                 var cell = week[(SchoolDay)(i / 7), i % 7 + 1];
@@ -27,7 +27,8 @@ public class ImporterTests
                 Assert.Equal(source[3 + teacher * 2][prefix + i], cell.Value.ClassText);
             }
             Assert.Equal(Enumerable.Range(1, 7).SelectMany(p => Enum.GetValues<SchoolDay>().Select(d => (d, p))),
-                week.Cells.Select(c => (c.Day, c.PeriodNumber)));
+                week.Cells.Take(35).Select(c => (c.Day, c.PeriodNumber)));
+            Assert.All(week.Cells.Skip(35), c => Assert.Equal(new("", ""), c.Value));
         }
     }
 
@@ -43,7 +44,8 @@ public class ImporterTests
         var source = ImportFixtures.School(teachers: 1);
         for (var i = 0; i < 35; i++) { source[2][3 + i] = subject; source[3][3 + i] = classText; }
         var candidate = Assert.Single(SchoolTimetableImporter.Import(ClipboardTable.Parse(new ClipboardTable(source).ToTsv())));
-        Assert.All(candidate.Timetable.Cells, cell => Assert.Equal(new(subject, classText), cell.Value));
+        Assert.All(candidate.Timetable.Cells.Take(35), cell => Assert.Equal(new(subject, classText), cell.Value));
+        Assert.All(candidate.Timetable.Cells.Skip(35), cell => Assert.Equal(new("", ""), cell.Value));
         Assert.NotSame(candidate.Timetable.Cells[0], candidate.Timetable.Cells[1]);
     }
 
@@ -123,7 +125,7 @@ public class ImporterTests
         Assert.Equal(new TimetableCellValue("", ""), Value(SchoolDay.Wednesday, 7));
         Assert.Equal(new TimetableCellValue("통합\n과학20 ", "20-9 "), Value(SchoolDay.Thursday, 1));
         Assert.Equal(new TimetableCellValue("통합\n과학33 ", "33-9 "), Value(SchoolDay.Friday, 7));
-        Assert.Equal(35, candidate.Timetable.Cells.Count);
+        Assert.Equal(50, candidate.Timetable.Cells.Count);
     }
 
     [Fact]
@@ -208,8 +210,9 @@ public class ImporterTests
                 source[p][2 + d * 2] = p == 7 ? "" : " \r\n반\r ";
             }
         var week = CanonicalTimetableImporter.Import(ClipboardTable.Parse(new ClipboardTable(source).ToTsv())).Timetable;
-        Assert.Equal(35, week.Cells.Count);
-        foreach (var cell in week.Cells)
+        Assert.Equal(50, week.Cells.Count);
+        Assert.All(week.Cells.Skip(35), cell => Assert.Equal(new("", ""), cell.Value));
+        foreach (var cell in week.Cells.Take(35))
         {
             Assert.Equal(source[cell.PeriodNumber][1 + (int)cell.Day * 2], cell.Value.SubjectText);
             Assert.Equal(source[cell.PeriodNumber][2 + (int)cell.Day * 2], cell.Value.ClassText);

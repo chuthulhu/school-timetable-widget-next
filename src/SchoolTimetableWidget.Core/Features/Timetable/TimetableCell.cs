@@ -20,7 +20,7 @@ public sealed class TimetableCell
     {
         if (day is < SchoolDay.Monday or > SchoolDay.Friday)
             throw new ArgumentOutOfRangeException(nameof(day));
-        if (periodNumber is < 1 or > WeeklyTimetable.PeriodCount)
+        if (periodNumber is < 1 or > WeeklyTimetable.MaxPeriodCount)
             throw new ArgumentOutOfRangeException(nameof(periodNumber));
     }
 }

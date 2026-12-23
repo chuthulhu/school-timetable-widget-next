@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using SchoolTimetableWidget.Core.Features.Periods;
 using SchoolTimetableWidget.Core.Features.Semesters;
 using SchoolTimetableWidget.Core.Features.Timetable;
 using SchoolTimetableWidget.Desktop.Features.Persistence;
@@ -17,7 +18,9 @@ public sealed class SemesterManagement(ProfileSession session, Action<ProfileSna
     public string? Create(string name, bool copyTimetable) => Change(p =>
     {
         var source = p.ActiveSemester;
-        var item = new SemesterSet(Guid.NewGuid(), name.Trim(), copyTimetable ? source.Timetable : WeeklyTimetable.Empty(), source.Schedule, []);
+        var schedule = source.Schedule.PeriodCount == PeriodSchedule.MinPeriods ? source.Schedule
+            : new PeriodSchedule(source.Schedule.Periods.Take(PeriodSchedule.MinPeriods));
+        var item = new SemesterSet(Guid.NewGuid(), name.Trim(), copyTimetable ? source.Timetable : WeeklyTimetable.Empty(), schedule, []);
         return p.WithSemesters(p.SemesterSets.Append(item), item.SemesterId);
     });
     public string? Rename(Guid id, string name) => Change(p => p.ReplaceSemester(

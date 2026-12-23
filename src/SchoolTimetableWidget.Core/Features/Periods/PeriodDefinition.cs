@@ -5,7 +5,7 @@ public sealed class PeriodDefinition
 {
     public PeriodDefinition(int periodNumber, TimeOnly start, TimeOnly end)
     {
-        if (periodNumber is < 1 or > 7)
+        if (periodNumber is < 1 or > PeriodSchedule.MaxPeriods)
         {
             throw new ArgumentOutOfRangeException(nameof(periodNumber));
         }

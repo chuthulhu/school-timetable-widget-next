@@ -1,5 +1,8 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
+using SchoolTimetableWidget.Core.Features.Periods;
 using SchoolTimetableWidget.Core.Features.SchoolDays;
 using SchoolTimetableWidget.Core.Features.Timetable;
 using SchoolTimetableWidget.Desktop.Features.DateOverrides;
@@ -17,15 +20,18 @@ public sealed class VacationEditSession : ObservableObject
     private VacationDraft? _selected;
     private string _error = "";
     private bool _applying;
+    private readonly int _visiblePeriodCount;
 
-    public VacationEditSession(RuntimeVacations target, WeeklyTimetable baseWeek, Func<DateOnly> getToday)
+    public VacationEditSession(RuntimeVacations target, WeeklyTimetable baseWeek, Func<DateOnly> getToday,
+        int visiblePeriodCount = PeriodSchedule.MinPeriods)
     {
         _target = target;
         _baseline = target.Items;
         _semesterId = target.GetSemesterId?.Invoke();
         _baseWeek = baseWeek;
         _getToday = getToday;
-        Periods = new(_baseline.Select(period => new VacationDraft(period)));
+        _visiblePeriodCount = visiblePeriodCount;
+        Periods = new(_baseline.Select(period => new VacationDraft(period, visiblePeriodCount)));
         _selected = Periods.FirstOrDefault();
     }
 
@@ -38,7 +44,7 @@ public sealed class VacationEditSession : ObservableObject
     public void Add()
     {
         var today = _getToday();
-        var draft = new VacationDraft(new(Guid.NewGuid(), "방학", today, today, null));
+        var draft = new VacationDraft(new(Guid.NewGuid(), "방학", today, today, null), _visiblePeriodCount);
         Periods.Add(draft);
         Selected = draft;
     }
@@ -77,7 +83,7 @@ public sealed class VacationEditSession : ObservableObject
                     return Reject($"'{previous.Name}'와(과) '{name}'의 기간이 겹칩니다.", draft);
                 if (draft.IsEmpty)
                 {
-                    candidate.Add(new(draft.VacationId, name, first, last, null));
+                    candidate.Add(new(draft.VacationId, name, first, last, null, schedule: draft.Schedule));
                     continue;
                 }
                 var lessons = new List<VacationLesson>();
@@ -93,7 +99,8 @@ public sealed class VacationEditSession : ObservableObject
                         return Reject($"{label} 수업이 방학 기간을 벗어났습니다.", draft);
                     if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
                         return Reject($"{label} 수업은 평일로 옮겨 주세요.", draft);
-                    if (period is < 1 or > WeeklyTimetable.PeriodCount)
+                    if (period is < 1 or > WeeklyTimetable.MaxPeriodCount ||
+                        period > _visiblePeriodCount && !draft.IsStoredHiddenLesson(row))
                         return Reject($"{label} 수업의 교시를 다시 선택해 주세요.", draft);
                     if (!slots.Add((date, period)))
                         return Reject($"{label}에 이미 수업이 있습니다.", draft);
@@ -102,7 +109,7 @@ public sealed class VacationEditSession : ObservableObject
                         return Reject($"{label} 수업의 교과나 반을 입력해 주세요.", draft);
                     lessons.Add(new(date, period, value));
                 }
-                candidate.Add(new(draft.VacationId, name, first, last, draft.CreateWeek(), lessons));
+                candidate.Add(new(draft.VacationId, name, first, last, draft.CreateWeek(), lessons, draft.Schedule));
             }
             if (!_target.TryReplaceAll(_baseline, candidate)) return Reject(_target.CommitError ?? stale);
             IsApplied = IsClosed = true;
@@ -128,9 +135,14 @@ public sealed class VacationDraft : ObservableObject
     private string _name;
     private bool _useSupplementary;
     private SchoolDay _weekday;
+    private readonly int _visiblePeriodCount;
+    private readonly Dictionary<VacationLessonDraft, int> _hiddenLessons;
 
-    internal VacationDraft(VacationPeriod period)
+    internal VacationDraft(VacationPeriod period, int visiblePeriodCount)
     {
+        _visiblePeriodCount = visiblePeriodCount;
+        Schedule = period.Schedule;
+        PeriodNumbers = Enumerable.Range(1, visiblePeriodCount).ToArray();
         VacationId = period.VacationId;
         _name = period.Name;
         Start = period.Start.ToDateTime(TimeOnly.MinValue);
@@ -143,10 +155,17 @@ public sealed class VacationDraft : ObservableObject
             SubjectText = row.Value.SubjectText,
             ClassText = row.Value.ClassText
         }));
-        CopyFrom(period.Supplementary ?? WeeklyTimetable.Empty());
+        _hiddenLessons = Lessons.Where(row => row.PeriodNumber > visiblePeriodCount).ToDictionary(row => row, row => row.PeriodNumber);
+        VisibleLessons = new ListCollectionView(Lessons) { Filter = row => ((VacationLessonDraft)row).PeriodNumber <= visiblePeriodCount };
+        var week = period.Supplementary ?? WeeklyTimetable.Empty();
+        foreach (var day in Enum.GetValues<SchoolDay>())
+            _days[day] = Enumerable.Range(1, WeeklyTimetable.MaxPeriodCount)
+                .Select(p => new DateTimetableDraftRow(p, week[day, p].Value)).ToArray();
     }
 
     public Guid VacationId { get; }
+    internal PeriodSchedule? Schedule { get; }
+    public IReadOnlyList<int> PeriodNumbers { get; }
     public string Name { get => _name; set => SetProperty(ref _name, value); }
     public DateTime? Start { get; set; }
     public DateTime? End { get; set; }
@@ -157,14 +176,17 @@ public sealed class VacationDraft : ObservableObject
         set { if (SetProperty(ref _useSupplementary, value)) OnPropertyChanged(nameof(IsEmpty)); }
     }
     public ObservableCollection<VacationLessonDraft> Lessons { get; }
+    public ICollectionView VisibleLessons { get; }
+    internal bool IsStoredHiddenLesson(VacationLessonDraft row) =>
+        _hiddenLessons.TryGetValue(row, out var period) && row.PeriodNumber == period;
 
     public void AddLesson()
     {
-        var last = Lessons.LastOrDefault();
+        var last = Lessons.LastOrDefault(row => row.PeriodNumber <= _visiblePeriodCount);
         Lessons.Add(new()
         {
             Date = last is null ? Start : last.Date,
-            PeriodNumber = last is null ? 1 : Math.Min(last.PeriodNumber + 1, WeeklyTimetable.PeriodCount)
+            PeriodNumber = last is null ? 1 : Math.Min(last.PeriodNumber + 1, _visiblePeriodCount)
         });
     }
 
@@ -173,13 +195,13 @@ public sealed class VacationDraft : ObservableObject
         get => _weekday;
         set { if (SetProperty(ref _weekday, value)) OnPropertyChanged(nameof(Rows)); }
     }
-    public IReadOnlyList<DateTimetableDraftRow> Rows => _days[Weekday];
+    public IReadOnlyList<DateTimetableDraftRow> Rows => _days[Weekday].Take(_visiblePeriodCount).ToArray();
 
     internal void CopyFrom(WeeklyTimetable week)
     {
         foreach (var day in Enum.GetValues<SchoolDay>())
-            _days[day] = Enumerable.Range(1, WeeklyTimetable.PeriodCount)
-                .Select(p => new DateTimetableDraftRow(p, week[day, p].Value)).ToArray();
+            for (var p = 1; p <= _visiblePeriodCount; p++)
+                _days[day][p - 1] = new DateTimetableDraftRow(p, week[day, p].Value);
         OnPropertyChanged(nameof(Rows));
     }
 
@@ -191,7 +213,6 @@ public sealed class VacationDraft : ObservableObject
 
 public sealed class VacationLessonDraft
 {
-    public static IReadOnlyList<int> PeriodNumbers { get; } = Enumerable.Range(1, WeeklyTimetable.PeriodCount).ToArray();
     public DateTime? Date { get; set; }
     public int PeriodNumber { get; set; }
     public string SubjectText { get; set; } = "";

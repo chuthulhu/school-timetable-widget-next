@@ -48,6 +48,7 @@
       </Grid>
      </DataTemplate></ItemsControl.ItemTemplate>
     </ItemsControl>
+    <TextBlock Text="시각이 없는 교시는 이 날 수업으로 계산하지 않습니다." FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"/>
    </StackPanel>
   </ScrollViewer>
   <StackPanel Grid.Row="3" Margin="0,8,0,0">

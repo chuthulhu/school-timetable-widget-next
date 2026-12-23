@@ -97,12 +97,12 @@ public class WeekNavigationTests
         var date = DayFixtures.Monday.AddDays(day);
         var entry = new DateSpecificOverride(date, DayFixtures.Day(), null);
         vm.ConfigureDateOverrides(d => d == date ? entry : null); vm.UpdateCurrent(DayFixtures.Monday, null);
-        foreach (var cell in week.Cells)
+        foreach (var cell in week.Cells.Take(35))
             Assert.Equal((int)cell.Day == day ? entry.Timetable![cell.PeriodNumber] : cell.Value,
                 vm.Cells[(cell.PeriodNumber - 1) * 5 + (int)cell.Day].Value);
         Assert.Single(vm.Columns, c => c.IsDateOverride);
         vm.NextWeekCommand.Execute(null);
-        Assert.Equal(week.Cells.Select(c => c.Value), vm.Cells.Select(c => c.Value));
+        Assert.Equal(week.Cells.Take(35).Select(c => c.Value), vm.Cells.Select(c => c.Value));
         vm.PreviousWeekCommand.Execute(null); Assert.Same(entry, vm.Columns[day].DateOverride);
     }
 

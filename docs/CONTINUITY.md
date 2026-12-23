@@ -23,6 +23,32 @@ not authoritative and are not needed to build or resume development.
 
 ## Verified implementation baseline
 
+### Variable period count and storage, Task 1 — 2026-12-23
+
+[ADR 0040](adr/0040-variable-period-count.md) implements the first task of the
+[approved plan](superpowers/plans/2026-12-23-period-count-vacation-schedule.md).
+The semester schedule sets the visible count from seven through ten. The profile and
+backup keep hidden cells and lessons. Each vacation in unreleased v6 now requires
+`periodSchedule` (nullable). Date, vacation and semester schedules are selected in that
+order. The vacation schedule editor remains Task 2. Import and share v1 still transfer
+seven rows, preserving later rows on Apply. Wider formats remain Task 3.
+
+Windows verification used repository-local temporary data and unshown WPF objects.
+
+- `dotnet build SchoolTimetableWidget.sln --no-restore -p:UseSharedCompilation=false`
+  finished with **0 warnings, 0 errors**.
+- `dotnet test SchoolTimetableWidget.sln --no-restore --no-build` with a
+  `FullyQualifiedName` filter covering CurrentStatus, DataInterchange, DateOverrides,
+  DisplaySettings, Periods, PeriodScheduleEditing, Persistence, SchoolDays, Semesters,
+  Time, Timetable, TimetableImport, Vacations, WindowPlacement and WidgetMenu passed
+  **1,485 tests, 0 failed, 0 skipped**.
+- The implementer's sandbox could not run the Core-only suite (NETSDK1005) and did not
+  run the full suite. Both were then run outside it on the same tree. The full Windows
+  suite passed **1,626 tests, 0 failed, 0 skipped**. The Core-only suite, in a separate
+  copy, passed **342 tests, 0 failed, 0 skipped**.
+- **Native checks have not been performed for this change**, including interaction,
+  visible window resizing, scrolling and DPI.
+
 ### Vacation periods and weekday substitution — 2026-12-23
 
 The user approved the [design](superpowers/specs/2026-12-23-vacation-weekday-substitution-design.md).
@@ -380,9 +406,9 @@ The platform project registry pins the subsequently verified/pushed handoff revi
 
 | Capability | Implementation / evidence |
 | --- | --- |
-| 35 independent Mon–Fri × seven cells, lossless Subject/Class text | Core Features/Timetable; [editing](TIMETABLE-EDITING-FOUNDATION.md) |
+| 50 independent Mon–Fri × ten cells, seven to ten visible rows, lossless Subject/Class text | Core Features/Timetable; [editing](TIMETABLE-EDITING-FOUNDATION.md), [ADR 0040](adr/0040-variable-period-count.md) |
 | School/Canonical bulk input, strict parsing, preview, atomic Apply, template copy | Core/Desktop Features/TimetableImport; [bulk input](TIMETABLE-BULK-INPUT.md). Captured active-semester Base target only |
-| Editable complete seven-period schedule | Core Features/Periods and Desktop Features/PeriodScheduleEditing; [period editing](PERIOD-SCHEDULE-EDITING.md) |
+| Editable semester schedule of seven to ten periods | Core Features/Periods and Desktop Features/PeriodScheduleEditing; [period editing](PERIOD-SCHEDULE-EDITING.md) |
 | Current Status Header, six states, countdown, date-aware highlight | Core/Desktop Features/CurrentStatus and Core Time; one shared Application Clock snapshot per refresh; initial PC fallback then KRISS-derived KST, [sync](KRISS-TIME-SYNC.md) |
 | Independent date timetable and date period overrides, optional lunch | Core Features/SchoolDays, Desktop Features/DateOverrides; [date overrides](DATE-OVERRIDES.md) |
 | Vacation periods and weekday links | Core Features/SchoolDays and Features/Semesters, Desktop Features/Vacations, Features/DateOverrides and Features/Timetable. [ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md) |

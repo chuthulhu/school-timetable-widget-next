@@ -21,7 +21,7 @@ public class PeriodScheduleContractTests
     }
 
     [Theory]
-    [InlineData(0)] [InlineData(1)] [InlineData(6)] [InlineData(8)]
+    [InlineData(0)] [InlineData(1)] [InlineData(6)] [InlineData(8)] [InlineData(11)]
     public void IncompleteOrExtraPeriodsCannotBeCommitted(int count) =>
         Assert.Throws<ArgumentException>(() => new PeriodSchedule(DefaultPeriodSchedule.Periods.Concat(DefaultPeriodSchedule.Periods).Take(count)));
 
