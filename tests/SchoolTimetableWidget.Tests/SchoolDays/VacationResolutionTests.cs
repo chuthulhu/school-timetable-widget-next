@@ -21,13 +21,13 @@ public class VacationResolutionTests
         new TimetableCell(c.Day, c.PeriodNumber, new($"{name} {c.Day}", $"{c.PeriodNumber}반"))));
 
     [Theory]
-    [InlineData("none", "none", "기본 Wednesday", WeeklyTimetable.PeriodCount, false)]
+    [InlineData("none", "none", "기본 Wednesday", PeriodSchedule.MinPeriods, false)]
     [InlineData("none", "empty", "", 0, true)]
-    [InlineData("none", "classes", "보충 Wednesday", WeeklyTimetable.PeriodCount, false)]
-    [InlineData("link", "none", "기본 Friday", WeeklyTimetable.PeriodCount, false)]
-    [InlineData("link", "empty", "기본 Friday", WeeklyTimetable.PeriodCount, false)]
-    [InlineData("link", "classes", "보충 Friday", WeeklyTimetable.PeriodCount, false)]
-    [InlineData("direct", "none", "직접", WeeklyTimetable.PeriodCount, false)]
+    [InlineData("none", "classes", "보충 Wednesday", PeriodSchedule.MinPeriods, false)]
+    [InlineData("link", "none", "기본 Friday", PeriodSchedule.MinPeriods, false)]
+    [InlineData("link", "empty", "기본 Friday", PeriodSchedule.MinPeriods, false)]
+    [InlineData("link", "classes", "보충 Friday", PeriodSchedule.MinPeriods, false)]
+    [InlineData("direct", "none", "직접", PeriodSchedule.MinPeriods, false)]
     [InlineData("direct", "empty", "직접", 2, false)]
     [InlineData("direct", "classes", "직접", 2, false)]
     public void OnlyRequestedColumnChangesAndScheduleIsIndependent(string form, string range,
@@ -64,6 +64,46 @@ public class VacationResolutionTests
                 Assert.Equal(expected, result.Timetable[cell.Day, cell.PeriodNumber].Value);
             }
         }
+    }
+
+    [Fact]
+    public void VacationTimesDoNotCreateClassesInAnEmptyWeek()
+    {
+        var vacation = Winter.WithSchedule(VariablePeriodTests.Schedule(9));
+        var result = EffectiveDayResolver.Resolve(Wednesday, Base, Schedule, null, vacation);
+        Assert.Same(vacation.Schedule, result.Schedule);
+        Assert.Empty(result.ActivePeriods);
+        Assert.True(result.IsVacationDay);
+    }
+
+    [Theory]
+    [InlineData(false, false, 9)]
+    [InlineData(true, false, 8)]
+    [InlineData(false, true, 7)]
+    [InlineData(true, true, 7)]
+    public void DateThenVacationThenSemesterSuppliesAllTimesForEveryClassSource(
+        bool vacationTimes, bool dateTimes, int firstHour)
+    {
+        var times = vacationTimes ? Shift(-1) : null;
+        var specific = dateTimes ? Shift(-2) : null;
+        var empty = Winter.WithSchedule(times);
+        var direct = DayTimetable.FromBase(Base, SchoolDay.Wednesday);
+        var days = new[]
+        {
+            EffectiveDayResolver.Resolve(Wednesday, Base, Schedule, new(Wednesday, direct, specific), empty),
+            EffectiveDayResolver.Resolve(Wednesday, Base, Schedule, new(Wednesday, null, specific, SchoolDay.Friday), empty),
+            EffectiveDayResolver.Resolve(Wednesday, Base, Schedule,
+                specific is null ? null : new(Wednesday, null, specific), Classes.WithSchedule(times))
+        };
+        foreach (var day in days)
+        {
+            Assert.Equal(new TimeOnly(firstHour, 0), day.ActivePeriods[0].Start);
+            Assert.Same(specific ?? times ?? Schedule, day.Schedule);
+            Assert.Equal(day.Schedule.Periods, day.ActivePeriods);
+        }
+
+        static PeriodSchedule Shift(int hours) => new(Schedule.Periods.Select(p =>
+            new PeriodDefinition(p.PeriodNumber, p.Start.AddHours(hours), p.End.AddHours(hours))));
     }
 
     [Fact]
@@ -166,7 +206,7 @@ public class VacationResolutionTests
         var lesson = new VacationLesson(Wednesday, 1, new("수업", ""));
         Assert.Throws<ArgumentException>(() => new VacationPeriod(id, "방학", Wednesday, Wednesday, null, [lesson]));
         Assert.Empty(new VacationPeriod(id, "방학", Wednesday, Wednesday, Base, null).Lessons);
-        foreach (var period in new[] { 0, WeeklyTimetable.PeriodCount + 1 })
+        foreach (var period in new[] { 0, WeeklyTimetable.MaxPeriodCount + 1 })
             Assert.Throws<ArgumentOutOfRangeException>(() => new VacationLesson(Wednesday, period, lesson.Value));
         foreach (var date in new[] { Winter.End.AddDays(-1), Winter.End })
             Assert.Throws<ArgumentException>(() => new VacationLesson(date, 1, lesson.Value));

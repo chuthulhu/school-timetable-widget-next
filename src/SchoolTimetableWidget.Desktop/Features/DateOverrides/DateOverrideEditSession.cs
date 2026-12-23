@@ -25,6 +25,7 @@ public sealed class DateOverrideEditSession : ObservableObject
     private bool _applying;
     private string _error = "";
     private readonly Func<string?>? _getCommitError;
+    private readonly DateTimetableDraftRow[] _allTimetableRows;
 
     public DateOverrideEditSession(DateOnly date, WeeklyTimetable baseWeek, PeriodSchedule baseSchedule,
         DateSpecificOverride? baseline, Func<DateSpecificOverride?, bool> tryCommit, Func<string?>? getCommitError = null,
@@ -42,8 +43,10 @@ public sealed class DateOverrideEditSession : ObservableObject
         var weekday = (SchoolDay)((int)date.DayOfWeek - 1);
         SourceDay = baseline?.TimetableSourceDay ?? weekday;
         var day = DayTimetable.FromBase(EffectiveDayResolver.ProjectTimetable(date, baseWeek, baseline, vacation), weekday);
-        TimetableRows = Array.AsReadOnly(day.Values.Select((v, i) => new DateTimetableDraftRow(i + 1, v)).ToArray());
-        ScheduleDraft = new(baseline?.Schedule ?? baseSchedule, _ => throw new InvalidOperationException("Validate only."));
+        _allTimetableRows = day.Values.Select((v, i) => new DateTimetableDraftRow(i + 1, v)).ToArray();
+        TimetableRows = Array.AsReadOnly(_allTimetableRows.Take(baseSchedule.PeriodCount).ToArray());
+        ScheduleDraft = new(baseline?.Schedule ?? vacation?.Schedule ?? baseSchedule,
+            _ => throw new InvalidOperationException("Validate only."), visiblePeriodCount: baseSchedule.PeriodCount);
     }
     public DateOnly Date { get; }
     public string TargetLabel => Date.ToString("yyyy년 MM월 dd일", CultureInfo.InvariantCulture) + " 시간표 / 일과";
@@ -81,9 +84,9 @@ public sealed class DateOverrideEditSession : ObservableObject
             PeriodSchedule? schedule = null;
             if (UseTimetable)
             {
-                if (TimetableRows.Any(r => r.SubjectText is null || r.ClassText is null))
+                if (_allTimetableRows.Any(r => r.SubjectText is null || r.ClassText is null))
                     return Reject("교과와 반은 빈 문자열을 포함한 텍스트여야 합니다.");
-                timetable = new(TimetableRows.Select(r => new TimetableCellValue(r.SubjectText, r.ClassText)));
+                timetable = new(_allTimetableRows.Select(r => new TimetableCellValue(r.SubjectText, r.ClassText)));
             }
             if (UseSchedule && !ScheduleDraft.TryCreateCandidate(out schedule))
                 return Reject(ScheduleDraft.ErrorText);

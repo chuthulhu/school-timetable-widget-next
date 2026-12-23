@@ -5,7 +5,7 @@ using SchoolTimetableWidget.Core.Features.Timetable;
 
 namespace SchoolTimetableWidget.Desktop.Features.Timetable;
 
-/// <summary>One displayed date with typed provenance shared by its seven stable cells.</summary>
+/// <summary>One displayed date with typed provenance shared by its visible cells.</summary>
 public sealed class TimetableDateColumn : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
 {
     private bool _isToday;

@@ -1,6 +1,6 @@
 # Architecture
 
-Current implementation includes Semester Sets, vacation periods, weekday links, portable profile v6, display/preset/font support,
+Current implementation includes Semester Sets with 7–10 periods, vacation times, weekday links, portable profile v6, display/preset/font support,
 full backup/recovery, machine-local placement, tray/single instance and Windows autostart.
 Data interchange now has a pure processing and durable-transaction foundation, with UI
 integration deferred; [Data interchange](DATA-INTERCHANGE.md), [ADR 0025](adr/0025-data-interchange-foundation.md).
@@ -923,7 +923,8 @@ profiles/groups, semester sets and persistence remain future work.
 - All values/projections update before notifications; stable cells preserve current
   highlight. Shared clock/status pipeline is unchanged; no additional timer.
 - Context menu and view-scoped Ctrl+V; editor TextBox paste remains separate.
-  Explicit template copy produces 8×11 TSV. No permanent toolbar redesign.
+  Explicit template copy originally produced 8×11 TSV. [ADR 0040](adr/0040-variable-period-count.md)
+  extends it to the active semester's row count.
 - Automated/object evidence and approved limited user native UX are documented in
   [Bulk Timetable Input](TIMETABLE-BULK-INPUT.md), with [ADR 0007](adr/0007-bulk-timetable-input.md).
   Earlier milestone descriptions are historical; their “not implemented” statements
@@ -1499,7 +1500,7 @@ the target date's lessons. Direct days are complete and links read only a weekly
 `ProfileRuntime.Resolve` reads one active semester. `CurrentStatusRefreshLoop` uses one
 Application Clock snapshot. On vacation weekdays `EffectiveDayConfiguration` filters
 the chosen schedule by the final cells' `IsBlank` values. The original period numbers
-and times survive gaps. Weekends and dates outside vacations retain the full schedule.
+and times survive gaps. ADR 0040 below limits the rows for every date.
 An empty `ActivePeriods` selects Vacation. Otherwise the loop passes the active periods
 to the status resolver.
 The resulting status drives the countdown and slot. Lunch formatting uses the same
@@ -1523,3 +1524,42 @@ captured before detaching it into a direct day on Apply.
 The date editor checks the captured semester, vacation and date entry before replacement.
 Storage details are in [Persistence](PERSISTENCE.md) and [Backup/Restore](BACKUP-RESTORE.md).
 Native checks have not been performed for this change.
+
+## Variable semester length — 2026-12-23
+
+[ADR 0040](adr/0040-variable-period-count.md) replaces the fixed sizes in earlier
+milestones. `PeriodSchedule.PeriodCount` is derived from the ordered definitions.
+`WeeklyTimetable` and `DayTimetable` accept complete 7–10 row inputs and hold ten
+rows. Each reports its own `LastFilledPeriod` for lossless compact storage.
+`EffectiveDayConfiguration` takes the visible limit from the semester and times
+from the first applicable date, vacation or semester schedule. It never merges
+intervals. Outside vacations it keeps blank periods only through seven. Weekends
+keep nonempty definitions for the status resolver.
+
+`ProfileRuntime` supplies the active semester size at startup, schedule Apply,
+semester switch, restore and recovery. `WeeklyTimetableViewModel` shares stable
+cell objects between the visible prefix and date columns. A count change clears
+the previous current slot and publishes the resized collections, even when every
+new cell is blank. The existing content change path requests a window minimum
+measurement. Both body panels bind their row count and weekday headers use the
+body width when a scrollbar is visible. An edit changing whether today's extra
+base period is filled, including via a linked weekday, requests the shared
+refresh immediately after persistence. The clock loop still owns the snapshot.
+
+Date and vacation drafts retain all rows behind the visible prefix. Detaching a
+link snapshots the full source weekday. Date and vacation editors both use
+`PeriodScheduleEditSession` with a fixed visible size and optional trailing pairs.
+Unchanged fields preserve the original schedule. `VacationEditSession` captures
+the semester schedule through `RuntimeVacations` at open. It uses that snapshot for
+row counts and initial times, then validates enabled schedules before saving the
+whole list. Vacation times remain independent of supplementary classes.
+
+Spreadsheet candidates and share packages keep the source period count separate
+from the padded week. A blank final row still participates in replacement.
+`TimetableImportSession` combines the source and captured base week once per
+selection. It previews the semester's visible rows and submits the same immutable
+week for persistence. A change in visible count invalidates the preview.
+`TimetableDataPackage.ApplyTo` takes the selected schedule as a whole before
+computing the common timetable range. Both paths use `WithFirstPeriodsFrom` to
+preserve later lessons. See [bulk input](TIMETABLE-BULK-INPUT.md) and
+[share files](DATA-INTERCHANGE.md).

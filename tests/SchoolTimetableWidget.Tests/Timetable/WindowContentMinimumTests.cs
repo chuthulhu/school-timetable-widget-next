@@ -13,6 +13,7 @@ using SchoolTimetableWidget.Desktop.Features.Timetable;
 using SchoolTimetableWidget.Desktop.Infrastructure.Persistence;
 using SchoolTimetableWidget.Desktop.Infrastructure.Windows;
 using SchoolTimetableWidget.Tests.Persistence;
+using SchoolTimetableWidget.Tests.DateOverrides;
 using SchoolTimetableWidget.Tests.Time;
 
 namespace SchoolTimetableWidget.Tests.Timetable;
@@ -20,6 +21,82 @@ namespace SchoolTimetableWidget.Tests.Timetable;
 // Compiled WPF layout with a fake monitor boundary. No Window.Show or native input.
 public class WindowContentMinimumTests
 {
+    [Fact]
+    public void CountChangesRemeasureEvenEmptyRowsAndClearOldHighlightOnSwitchRestoreAndRecovery() =>
+        HighlightTestDispatcher.Run(() =>
+        {
+            using var temp = new TempProfile();
+            using var store = new JsonProfileStore(temp.Directory);
+            var session = new ProfileSession(store);
+            var clock = new FakeApplicationClock(DayFixtures.Time(hour: 19));
+            var header = new CurrentStatusHeaderViewModel();
+            CurrentStatusRefreshLoop? loop = null;
+            var runtime = new ProfileRuntime(session, () => loop!.RefreshNow(), _ => { });
+            var model = runtime.Timetable;
+            using var refresh = loop = new(clock, runtime.Resolve, header, model, () => false);
+            refresh.RefreshNow();
+            var window = new MainWindow(header, model);
+            WindowContentMinimum.SetWorkAreaProvider(window, new FakeWorkArea(1400));
+            model.ContentChanged += (_, _) => WindowContentMinimum.Refresh(window);
+            try
+            {
+                Layout(window, 600);
+                WindowContentMinimum.Refresh(window);
+                Drain(window);
+                var originalMinimum = window.MinHeight;
+                var edit = runtime.ScheduleEditor.CreateSession();
+                edit.AddPeriod(); edit.AddPeriod(); edit.AddPeriod();
+                Assert.True(edit.TryApply());
+                Drain(window);
+                Assert.True(window.MinHeight > originalMinimum);
+                var last = model.Columns[0].Cells[9];
+                var fill = model.Editor.BeginEdit(last);
+                fill.SubjectText = "특강";
+                Assert.True(fill.TryApply());
+                var longSemester = session.Current;
+                CheckCount(10);
+                Assert.Null(runtime.Semesters.Create("새 학기", true));
+                Assert.Equal("특강", session.Current.Timetable[SchoolDay.Monday, 10].Value.SubjectText);
+                CheckCount(7);
+                Assert.Null(runtime.Semesters.Activate(longSemester.ActiveSemesterId));
+                CheckCount(10);
+                var notifications = 0;
+                model.ContentChanged += (_, _) => notifications++;
+                var shorter = ProfileSnapshot.Defaults();
+                Assert.Null(runtime.Restore(shorter.ReplaceSemester(shorter.ActiveSemester.WithTimetable(
+                    shorter.Timetable.WithCellValue(SchoolDay.Monday, 1, new("음악", ""))))));
+                CheckCount(7);
+                Assert.Equal(1, notifications);
+                Assert.Null(runtime.Restore(longSemester));
+                CheckCount(10);
+                Assert.Equal(2, notifications);
+                store.RestoreCheckpoint = stage =>
+                {
+                    if (stage is RestoreStage.PublishCandidate or RestoreStage.RollbackWrite)
+                        throw new IOException("injected");
+                };
+                Assert.NotNull(runtime.Restore(ProfileSnapshot.Defaults()));
+                Assert.True(session.IsRecoveryRequired);
+                store.RestoreCheckpoint = null;
+                Assert.Null(runtime.Recover());
+                CheckCount(10);
+
+                void CheckCount(int count)
+                {
+                    Drain(window);
+                    Assert.Equal(count, model.PeriodHeaders.Count);
+                    Assert.Equal(count * 5, model.Cells.Count);
+                    Assert.All(model.Columns, column => Assert.Equal(count, column.Cells.Count));
+                    Assert.Equal(count == 10, window.MinHeight > originalMinimum);
+                    Assert.Equal(count == 10 ? "10교시 · 종료까지 40분" : "오늘 수업 종료", header.StatusText);
+                    Assert.Equal(count == 10, last.IsCurrent);
+                    if (count == 10) Assert.Same(last, Assert.Single(model.Cells, c => c.IsCurrent));
+                    else Assert.DoesNotContain(model.Cells, c => c.IsCurrent);
+                }
+            }
+            finally { window.Close(); }
+        });
+
     [Fact]
     public void FittingMultilineContentGrowsThenReturnsToPreferredHeightWithoutScrolling() =>
         HighlightTestDispatcher.Run(() =>

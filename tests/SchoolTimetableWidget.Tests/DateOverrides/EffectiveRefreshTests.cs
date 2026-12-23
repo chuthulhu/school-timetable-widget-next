@@ -39,7 +39,7 @@ public class EffectiveRefreshTests
         var remove = editor.CreateSession(DayFixtures.Monday); remove.UseTimetable = remove.UseSchedule = false;
         Assert.True(remove.TryApply()); Assert.Equal(3, resolutions); Assert.Equal(3, clock.ReadCount);
         Assert.StartsWith("쉬는시간", header.StatusText); Assert.DoesNotContain(vm.Cells, c => c.IsCurrent);
-        Assert.Equal(week.Cells.Select(c => c.Value), vm.Cells.Select(c => c.Value));
+        Assert.Equal(week.Cells.Take(35).Select(c => c.Value), vm.Cells.Select(c => c.Value));
     });
     [Fact]
     public void MidnightReadsOneSnapshotAndChangesDateScheduleAndProjectionTogether() => HighlightTestDispatcher.Run(() =>
@@ -125,7 +125,9 @@ public class EffectiveRefreshTests
         Assert.Equal("Tuesday change", vm.CommittedTimetable[SchoolDay.Tuesday, 1].Value.SubjectText);
         var session = new TimetableImportActions(new NoClipboard()).CreateSession(vm, TimetableImportMode.Canonical);
         session.LoadText(CanonicalTimetableImporter.CreateTemplate()); Assert.True(session.TryApply());
-        Assert.All(vm.CommittedTimetable.Cells, c => Assert.Equal("", c.Value.SubjectText));
+        Assert.All(vm.CommittedTimetable.Cells.Take(35), c => Assert.Equal("", c.Value.SubjectText));
+        Assert.Equal(DayFixtures.Week().Cells.Skip(35).Select(c => c.Value),
+            vm.CommittedTimetable.Cells.Skip(35).Select(c => c.Value));
         Assert.Equal("반복", vm.Cells[0].Value.SubjectText); Assert.Same(entry, store.Get(entry.Date));
         var remove = vm.Editor.DateEditor.CreateSession(entry.Date); remove.UseTimetable = false; Assert.True(remove.TryApply());
         Assert.All(vm.Cells, c => Assert.Equal("", c.Value.SubjectText));

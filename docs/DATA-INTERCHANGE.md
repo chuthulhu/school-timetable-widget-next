@@ -1,7 +1,8 @@
 # Timetable data interchange
 
 Status: **PROCESSING/TRANSACTION FOUNDATION IMPLEMENTED; USER-FACING UI DEFERRED**.
-Scope: [ADR 0025](adr/0025-data-interchange-foundation.md), Product Contract P8/P10.
+Scope: [ADR 0025](adr/0025-data-interchange-foundation.md),
+[ADR 0040](adr/0040-variable-period-count.md), Product Contract P8/P10.
 This feature does not yet add widget menus or import/export dialogs.
 
 ## Legacy timetable and periods
@@ -13,6 +14,7 @@ Golden Reference. It does not accept full profiles, sharing envelopes or QR payl
 - Timetable: Korean day keys 월/화/수/목/금, exact period keys `1`–`7`, string values.
   Original text goes entirely to SubjectText; ClassText is empty. No trim/split/merge.
 - Every absent slot is supplemented as an empty cell, with a `MissingCell` report.
+  Conversion covers seven periods. Padding to ten rows in memory adds no reports.
 - An omitted schedule input or absent period uses the approved DefaultPeriodSchedule,
   with a `MissingPeriod` report for every period supplemented.
 - Supplied periods require both start/end in H:mm or HH:mm. Single-digit hours receive
@@ -28,13 +30,23 @@ notification preferences, geometry and legacy backup folders) remains planned.
 
 ## Selective file format
 
-`.stwshare` v1 is UTF-8 JSON with no BOM on export. A UTF-8 BOM is accepted on input.
-The root has `shareFileVersion: 1` and at least one of these components:
+`.stwshare` is UTF-8 JSON. Export writes `shareFileVersion: 2` without a BOM.
+Import accepts a UTF-8 BOM and versions 1 and 2. The root requires the version
+and at least one component. Version 1 requires exactly seven periods (35 cells).
+Version 2 carries K = 7–10 periods. Derive K from each array's length. Reject
+the file if the two counts differ, even if the user will select just one component.
 
 | Field | Complete content |
 | --- | --- |
-| timetable | Array of 35 entries with schoolDay (Monday–Friday exact enum name), periodNumber (1–7), subjectText, classText; each slot exactly once |
-| periodSchedule | Array of seven entries in period order, with periodNumber, start and end in invariant HH:mm:ss.fffffff |
+| timetable | Array of 5 × K entries with schoolDay (Monday–Friday exact enum name), periodNumber (1–K), subjectText, classText. Each slot occurs exactly once. |
+| periodSchedule | Array of K entries in period order, with periodNumber, start and end in invariant HH:mm:ss.fffffff |
+
+Export includes every visible row, even when the last one is blank. Hidden
+lessons remain in the profile and backup. For timetable-only export, pass
+`semester.Schedule.PeriodCount` as the third argument of `TimetableDataPackage`.
+The original timetable-only call without a count defaults to seven. Including
+the schedule supplies the count automatically. The package retains the count
+when the reader pads the week to ten rows in memory.
 
 Native time precision is lossless down to ticks, unlike legacy HH:mm input. Each present
 component must be complete and valid, including components later left unselected.
@@ -49,10 +61,18 @@ an empty selection or selected component absent from the package is rejected.
 
 ## Ownership, I/O and commitment
 
-`TimetableDataPackage.ApplyTo` makes an immutable replacement of selected Base inputs,
-retaining the receiving SemesterId/name and existing date overrides. Unselected inputs
-and other semesters are retained. Date overrides continue to win over Base data for their
-dates; import does not silently erase those overrides.
+`TimetableDataPackage.ApplyTo` applies the selection to the receiving semester.
+
+1. If selected, replace the entire base schedule with the file's schedule.
+   This sets the visible count N. Never append old times or check for overlaps
+   against discarded periods. Otherwise N stays at the receiving semester's count.
+2. If selected, replace base timetable periods 1–min(K,N), including blank cells.
+   Keep every later cell. For example, applying both parts of a v1 file to a
+   nine-period semester hides the old eighth and ninth lessons. Applying only
+   its timetable keeps both lessons visible and their original times intact.
+
+Keep the receiving SemesterId, name, overrides, vacations and other semesters.
+Increasing the schedule length later reveals stored lessons again.
 
 `TimetableDataFiles.ReadLegacy`/`ReadShared` open explicit paths read-only, check length
 before allocation and reject a file growing during the read. An explicitly supplied missing

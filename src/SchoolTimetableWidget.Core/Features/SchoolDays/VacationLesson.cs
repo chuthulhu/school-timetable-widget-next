@@ -8,7 +8,7 @@ public sealed class VacationLesson
     {
         if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
             throw new ArgumentException("A lesson must fall on a weekday.", nameof(date));
-        if (periodNumber is < 1 or > WeeklyTimetable.PeriodCount)
+        if (periodNumber is < 1 or > WeeklyTimetable.MaxPeriodCount)
             throw new ArgumentOutOfRangeException(nameof(periodNumber));
         ArgumentNullException.ThrowIfNull(value);
         if (value.IsBlank) throw new ArgumentException("A lesson needs a subject or class.", nameof(value));

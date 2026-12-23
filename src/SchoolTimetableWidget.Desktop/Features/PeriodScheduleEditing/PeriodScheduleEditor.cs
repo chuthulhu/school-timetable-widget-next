@@ -14,7 +14,7 @@ public sealed class PeriodScheduleEditor(RuntimePeriodSchedule target, Action re
             if (semesterId != target.GetSemesterId?.Invoke() || !target.TryReplace(baseline, candidate)) return false;
             refreshAfterApply();
             return true;
-        }, () => target.CommitError);
+        }, () => target.CommitError, target.HasHiddenContent);
     }
 
     public void ShowEditor(Window owner)

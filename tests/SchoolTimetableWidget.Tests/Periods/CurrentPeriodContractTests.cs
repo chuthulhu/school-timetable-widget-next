@@ -165,7 +165,7 @@ public class CurrentPeriodContractTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(8)]
+    [InlineData(11)]
     public void InvalidPeriodNumberIsRejected(int number)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new PeriodDefinition(number, new TimeOnly(9, 0), new TimeOnly(9, 50)));

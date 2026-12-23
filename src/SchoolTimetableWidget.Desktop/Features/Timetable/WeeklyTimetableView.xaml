@@ -177,6 +177,16 @@
         <ItemsControl x:Name="WeekdayHeaders" Grid.Column="1"
                       ItemsSource="{Binding Columns, Mode=OneWay}"
                       ItemTemplate="{StaticResource DateHeaderTemplate}">
+            <ItemsControl.Style>
+                <Style TargetType="ItemsControl">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=TimetableBodyScroll}" Value="Visible">
+                            <Setter Property="Width" Value="{Binding ActualWidth, ElementName=BodyCells}" />
+                            <Setter Property="HorizontalAlignment" Value="Left" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ItemsControl.Style>
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><UniformGrid Rows="1" Columns="5" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
@@ -196,13 +206,13 @@
                       ItemsSource="{Binding PeriodHeaders, Mode=OneWay}"
                       ItemTemplate="{StaticResource HeaderTemplate}">
             <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><UniformGrid Rows="7" Columns="1" /></ItemsPanelTemplate>
+                <ItemsPanelTemplate><UniformGrid Rows="{Binding VisiblePeriodCount}" Columns="1" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
         </ItemsControl>
         <ItemsControl x:Name="BodyCells" Grid.Column="1"
                       ItemsSource="{Binding Cells, Mode=OneWay}">
             <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><UniformGrid Rows="7" Columns="5" /></ItemsPanelTemplate>
+                <ItemsPanelTemplate><UniformGrid Rows="{Binding VisiblePeriodCount}" Columns="5" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>

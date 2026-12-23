@@ -36,7 +36,7 @@ public class ProfileV6Tests
         var vacations = semesters[0]!["vacations"]!;
         Assert.Empty(semesters[1]!["vacations"]!.AsArray());
         foreach (var vacation in vacations.AsArray())
-            Assert.Equal(new[] { "vacationId", "name", "startDate", "endDate", "timetable", "lessons" },
+            Assert.Equal(new[] { "vacationId", "name", "startDate", "endDate", "periodSchedule", "timetable", "lessons" },
                 vacation!.AsObject().Select(p => p.Key));
         Assert.Empty(vacations[0]!["lessons"]!.AsArray());
         var lesson = Assert.Single(vacations[1]!["lessons"]!.AsArray())!;
@@ -48,7 +48,7 @@ public class ProfileV6Tests
         Assert.Null(vacations[0]!["timetable"]);
         Assert.Equal("2026-12-31", (string?)vacations[0]!["startDate"]);
         Assert.Equal("2027-02-28", (string?)vacations[1]!["endDate"]);
-        Assert.Equal(WeeklyTimetable.CellCount, vacations[1]!["timetable"]!.AsArray().Count);
+        Assert.Equal(35, vacations[1]!["timetable"]!.AsArray().Count);
         var overrides = semesters[0]!["dateOverrides"]!.AsArray();
         Assert.Equal("Friday", (string?)overrides[^1]!["timetableSourceDay"]);
         Assert.Null(overrides[^1]!["timetable"]);
@@ -153,7 +153,7 @@ public class ProfileV6Tests
             case "reversed": vacations![0]!["startDate"] = "2027-01-04"; break;
             case "extra": vacations![0]!["unexpected"] = true; break;
             case "duplicateId": vacations![1]!["vacationId"] = vacations[0]!["vacationId"]!.DeepClone(); break;
-            case "tooMany": lesson!["periodNumber"] = WeeklyTimetable.PeriodCount + 1; break;
+            case "tooMany": lesson!["periodNumber"] = WeeklyTimetable.MaxPeriodCount + 1; break;
             case "zero": lesson!["periodNumber"] = 0; break;
             case "missingWeek": vacations![1]!["timetable"] = null; break;
             case "nullLessons": vacations![1]!["lessons"] = null; break;

@@ -5,16 +5,16 @@ namespace SchoolTimetableWidget.Tests.Timetable;
 public class WeeklyTimetableContractTests
 {
     [Fact]
-    public void EmptyWeekContainsAllThirtyFiveIndependentSlots()
+    public void EmptyWeekContainsAllFiftyIndependentSlots()
     {
         var week = WeeklyTimetable.Empty();
-        Assert.Equal(35, week.Cells.Count);
+        Assert.Equal(50, week.Cells.Count);
         Assert.Equal(5, week.Cells.Select(cell => cell.Day).Distinct().Count());
-        Assert.Equal(7, week.Cells.Select(cell => cell.PeriodNumber).Distinct().Count());
-        Assert.Equal(35, week.Cells.Distinct(ReferenceEqualityComparer.Instance).Count());
+        Assert.Equal(10, week.Cells.Select(cell => cell.PeriodNumber).Distinct().Count());
+        Assert.Equal(50, week.Cells.Distinct(ReferenceEqualityComparer.Instance).Count());
         Assert.All(week.Cells, cell => Assert.Equal(string.Empty, cell.Value.SubjectText));
         foreach (var day in Enum.GetValues<SchoolDay>())
-        foreach (var period in Enumerable.Range(1, 7))
+        foreach (var period in Enumerable.Range(1, 10))
         {
             var cell = week[day, period];
             Assert.Equal(day, cell.Day);
@@ -30,12 +30,15 @@ public class WeeklyTimetableContractTests
         var original = input.ToArray();
         var week = new WeeklyTimetable(input);
         Assert.Equal(original, input);
-        input[0] = new TimetableCell(SchoolDay.Friday, 7, new TimetableCellValue("changed", ""));
+        input[0] = new TimetableCell(SchoolDay.Friday, 10, new TimetableCellValue("changed", ""));
+        Assert.Equal(string.Empty, week[SchoolDay.Friday, 10].Value.SubjectText);
         Assert.Equal(string.Empty, week[SchoolDay.Friday, 7].Value.SubjectText);
         Assert.Equal(SchoolDay.Monday, week.Cells[0].Day);
         Assert.Equal(1, week.Cells[0].PeriodNumber);
         Assert.Equal(SchoolDay.Friday, week.Cells[34].Day);
         Assert.Equal(7, week.Cells[34].PeriodNumber);
+        Assert.Equal(SchoolDay.Friday, week.Cells[49].Day);
+        Assert.Equal(10, week.Cells[49].PeriodNumber);
         Assert.Throws<NotSupportedException>(() =>
             ((IList<TimetableCell>)week.Cells)[0] = input[0]);
     }
@@ -62,7 +65,7 @@ public class WeeklyTimetableContractTests
     [InlineData(5, 1)]
     [InlineData(int.MaxValue, 1)]
     [InlineData(0, 0)]
-    [InlineData(0, 8)]
+    [InlineData(0, 11)]
     [InlineData(0, int.MinValue)]
     public void InvalidSlotsCannotBeConstructedOrAccessed(int day, int period)
     {
@@ -108,7 +111,7 @@ public class WeeklyTimetableContractTests
             foreach (var cell in WeeklyTimetable.Empty().Cells) yield return cell;
         }
         var week = new WeeklyTimetable(Input());
-        Assert.Equal(35, week.Cells.Count);
+        Assert.Equal(50, week.Cells.Count);
         Assert.Equal(1, enumerations);
     }
 }

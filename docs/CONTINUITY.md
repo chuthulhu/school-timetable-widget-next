@@ -23,6 +23,82 @@ not authoritative and are not needed to build or resume development.
 
 ## Verified implementation baseline
 
+### Import and share files, Task 3 — 2026-12-23
+
+[ADR 0040](adr/0040-variable-period-count.md) covers [spreadsheet input](TIMETABLE-BULK-INPUT.md)
+and [share files](DATA-INTERCHANGE.md). Both spreadsheet formats accept 7–10
+periods. The preview shows the resulting visible base week, including retained
+lessons. Share files read v1 and v2 and write only visible rows in v2. Selecting
+times replaces the entire semester schedule. Selecting the timetable replaces
+only the rows common to the file and the resulting semester. Later lessons
+remain stored. Share file menus and dialogs remain deferred. Date and vacation
+editors show the missing-time note only above seven visible periods.
+
+Windows checks used repository-local temporary data, fake clocks, in-memory
+clipboard substitutes and unshown WPF objects.
+
+- `dotnet build SchoolTimetableWidget.sln --no-restore -p:UseSharedCompilation=false`
+  finished with **0 warnings, 0 errors**.
+- `dotnet test SchoolTimetableWidget.sln --no-restore --no-build` with a
+  `FullyQualifiedName` filter for TimetableImport, DataInterchange, MissingTimeNote
+  and TimetableDataImportTests passed **263 tests, 0 failed, 0 skipped**.
+- The same command filtered to the CurrentStatus, DataInterchange, DateOverrides,
+  DisplaySettings, Periods, PeriodScheduleEditing, Persistence, SchoolDays, Semesters,
+  Time, Timetable, TimetableImport, Vacations, WindowPlacement and WidgetMenu
+  namespaces passed **1,570 tests, 0 failed, 0 skipped**, including the focused tests.
+- Review then restored the import of school tables whose longest day is below seven
+  periods. After that fix, outside the implementer's sandbox, the full Windows suite
+  passed **1,719 tests, 0 failed, 0 skipped**. The Core-only suite, in a separate copy,
+  passed **404 tests, 0 failed, 0 skipped**.
+- **Native checks have not been performed for this change.**
+
+### Vacation schedule editing, Task 2 — 2026-12-23
+
+[ADR 0040](adr/0040-variable-period-count.md) and the [editor guide](DATE-OVERRIDES.md)
+cover 방학 일과 시간 사용 in both vacation modes. Each vacation keeps its own draft.
+Unchecked schedules save as null. Enabled schedules use the date editor's time rules.
+Applying the list refreshes the displayed week and today's status after a successful
+save. Task 3 above records the subsequent import and share changes.
+
+Windows checks used repository-local temporary data, fake clocks and unshown WPF objects.
+
+- `dotnet build SchoolTimetableWidget.sln --no-restore -p:UseSharedCompilation=false`
+  finished with **0 warnings, 0 errors**.
+- `dotnet test SchoolTimetableWidget.sln --no-restore --no-build` with a
+  `FullyQualifiedName` filter covering CurrentStatus, DataInterchange, DateOverrides,
+  DisplaySettings, Periods, PeriodScheduleEditing, Persistence, SchoolDays, Semesters,
+  Time, Timetable, TimetableImport, Vacations, WindowPlacement and WidgetMenu passed
+  **1,502 tests, 0 failed, 0 skipped**.
+- Outside the implementer's sandbox, the full Windows suite then passed **1,643 tests,
+  0 failed, 0 skipped**. The Core-only suite, in a separate copy, passed **347 tests,
+  0 failed, 0 skipped**. **Native checks have not been performed for this change.**
+
+### Variable period count and storage, Task 1 — 2026-12-23
+
+[ADR 0040](adr/0040-variable-period-count.md) implements the first task of the
+[approved plan](superpowers/plans/2026-12-23-period-count-vacation-schedule.md).
+The semester schedule sets the visible count from seven through ten. The profile and
+backup keep hidden cells and lessons. Each vacation in unreleased v6 now requires
+`periodSchedule` (nullable). Date, vacation and semester schedules are selected in that
+order. Task 2 adds the vacation schedule editor. Task 3 supersedes the original
+seven-row import and share behavior, including how selected times are replaced.
+
+Windows verification used repository-local temporary data and unshown WPF objects.
+
+- `dotnet build SchoolTimetableWidget.sln --no-restore -p:UseSharedCompilation=false`
+  finished with **0 warnings, 0 errors**.
+- `dotnet test SchoolTimetableWidget.sln --no-restore --no-build` with a
+  `FullyQualifiedName` filter covering CurrentStatus, DataInterchange, DateOverrides,
+  DisplaySettings, Periods, PeriodScheduleEditing, Persistence, SchoolDays, Semesters,
+  Time, Timetable, TimetableImport, Vacations, WindowPlacement and WidgetMenu passed
+  **1,485 tests, 0 failed, 0 skipped**.
+- The implementer's sandbox could not run the Core-only suite (NETSDK1005) and did not
+  run the full suite. Both were then run outside it on the same tree. The full Windows
+  suite passed **1,626 tests, 0 failed, 0 skipped**. The Core-only suite, in a separate
+  copy, passed **342 tests, 0 failed, 0 skipped**.
+- **Native checks have not been performed for this change**, including interaction,
+  visible window resizing, scrolling and DPI.
+
 ### Vacation periods and weekday substitution — 2026-12-23
 
 The user approved the [design](superpowers/specs/2026-12-23-vacation-weekday-substitution-design.md).
@@ -145,6 +221,7 @@ ADR and contract update before implementation (AGENTS.md rules 4–5).
 | v0.4.0 | the merge commit of PR #15 | In-app color adjustment window (ADR 0035) and modern right-click menu look (ADR 0036); released at the user's request before the native checks listed in those ADRs |
 | v0.5.0 | the merge commit of PR #17 | User-arranged clock area (ADR 0037, PR #16, adds the profile `clock` object) and tray menu look (ADR 0038); released at the user's request before the native checks listed in those ADRs |
 | v0.5.1 | the merge commit of PR #18 | Fixes the color adjustment hue bar, which ignored the pointer and was clipped by 10 DIPs (reported on a real PC) |
+| v0.6.0 | the merge commit of PR #22 | Vacation periods with empty or supplementary timetables and their own period times, weekday substitution by link (PR #21), and semesters with 7–10 periods (PR #22). Writes profile v6, which v0.5.1 and earlier cannot read |
 
 **v0.1.0 assets.** The release carries six files: `SchoolTimetableWidgetNext-win-Setup.exe`
 (about 83 MB, the file users install), `SchoolTimetableWidgetNext-win-Portable.zip`,
@@ -380,9 +457,9 @@ The platform project registry pins the subsequently verified/pushed handoff revi
 
 | Capability | Implementation / evidence |
 | --- | --- |
-| 35 independent Mon–Fri × seven cells, lossless Subject/Class text | Core Features/Timetable; [editing](TIMETABLE-EDITING-FOUNDATION.md) |
+| 50 independent Mon–Fri × ten cells, seven to ten visible rows, lossless Subject/Class text | Core Features/Timetable; [editing](TIMETABLE-EDITING-FOUNDATION.md), [ADR 0040](adr/0040-variable-period-count.md) |
 | School/Canonical bulk input, strict parsing, preview, atomic Apply, template copy | Core/Desktop Features/TimetableImport; [bulk input](TIMETABLE-BULK-INPUT.md). Captured active-semester Base target only |
-| Editable complete seven-period schedule | Core Features/Periods and Desktop Features/PeriodScheduleEditing; [period editing](PERIOD-SCHEDULE-EDITING.md) |
+| Editable semester schedule of seven to ten periods | Core Features/Periods and Desktop Features/PeriodScheduleEditing; [period editing](PERIOD-SCHEDULE-EDITING.md) |
 | Current Status Header, six states, countdown, date-aware highlight | Core/Desktop Features/CurrentStatus and Core Time; one shared Application Clock snapshot per refresh; initial PC fallback then KRISS-derived KST, [sync](KRISS-TIME-SYNC.md) |
 | Independent date timetable and date period overrides, optional lunch | Core Features/SchoolDays, Desktop Features/DateOverrides; [date overrides](DATE-OVERRIDES.md) |
 | Vacation periods and weekday links | Core Features/SchoolDays and Features/Semesters, Desktop Features/Vacations, Features/DateOverrides and Features/Timetable. [ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md) |

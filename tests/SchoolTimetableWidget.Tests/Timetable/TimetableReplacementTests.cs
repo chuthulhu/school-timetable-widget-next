@@ -20,7 +20,7 @@ public class TimetableReplacementTests
         foreach (var target in original.Cells)
         {
             var result = original.WithCellValue(target.Day, target.PeriodNumber, new TimetableCellValue(text, ""));
-            Assert.Equal(35, result.Cells.Count);
+            Assert.Equal(50, result.Cells.Count);
             Assert.Equal(text, result[target.Day, target.PeriodNumber].Value.SubjectText);
             Assert.All(original.Cells, cell => Assert.Equal("반복", cell.Value.SubjectText));
             foreach (var other in original.Cells.Where(cell => !ReferenceEquals(cell, target)))
@@ -35,7 +35,7 @@ public class TimetableReplacementTests
         Assert.Throws<ArgumentNullException>(() => week.WithCellValue(SchoolDay.Monday, 1, null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => week.WithCellValue((SchoolDay)5, 1, new TimetableCellValue("x", "")));
         Assert.Throws<ArgumentOutOfRangeException>(() => week.WithCellValue(SchoolDay.Monday, 0, new TimetableCellValue("x", "")));
-        Assert.Throws<ArgumentOutOfRangeException>(() => week.WithCellValue(SchoolDay.Friday, 8, new TimetableCellValue("x", "")));
+        Assert.Throws<ArgumentOutOfRangeException>(() => week.WithCellValue(SchoolDay.Friday, 11, new TimetableCellValue("x", "")));
         Assert.All(week.Cells, cell => Assert.Equal("", cell.Value.SubjectText));
         Assert.Same(week, week.WithCellValue(SchoolDay.Monday, 1, new TimetableCellValue("", "")));
     }

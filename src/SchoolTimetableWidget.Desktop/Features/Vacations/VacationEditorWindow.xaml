@@ -64,6 +64,30 @@
                     <RadioButton x:Name="EmptyChoice" Content="빈 시간표" IsChecked="{Binding IsEmpty}"/>
                     <RadioButton x:Name="SupplementChoice" Content="보충 시간표" IsChecked="{Binding UseSupplementary}" Margin="24,0,0,0"/>
                 </StackPanel>
+                <CheckBox x:Name="ScheduleToggle" Content="방학 일과 시간 사용" IsChecked="{Binding UseSchedule}" Margin="0,0,0,12"/>
+                <StackPanel x:Name="SchedulePanel" Visibility="{Binding UseSchedule, Converter={StaticResource VisibleWhenTrue}, FallbackValue=Collapsed}">
+                    <TextBlock Text="교시 / 시작 / 종료 (24시간제 HH:mm)" FontSize="13" Margin="0,0,0,6"/>
+                    <ItemsControl x:Name="ScheduleRows" ItemsSource="{Binding ScheduleDraft.Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="44"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding PeriodNumber}" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Column="1" Text="{Binding StartText, UpdateSourceTrigger=PropertyChanged}"
+                                             Padding="5" Margin="0,0,8,0" AutomationProperties.Name="{Binding PeriodNumber, StringFormat={}{0}교시 시작}"/>
+                                    <TextBox Grid.Column="2" Text="{Binding EndText, UpdateSourceTrigger=PropertyChanged}"
+                                             Padding="5" AutomationProperties.Name="{Binding PeriodNumber, StringFormat={}{0}교시 종료}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="ScheduleNote" Text="수업이 있는 방학 날짜에 이 시각을 사용합니다. 날짜별로 정한 일과가 있으면 그 일과가 먼저입니다."
+                               TextWrapping="Wrap" FontSize="13" Margin="0,4,0,0"/>
+                    <TextBlock Text="시각이 없는 교시는 이 날 수업으로 계산하지 않습니다." TextWrapping="Wrap" FontSize="13" Margin="0,4,0,12"
+                               Visibility="{Binding ScheduleDraft.HasOptionalTimes, Converter={StaticResource VisibleWhenTrue}, FallbackValue=Collapsed}"/>
+                </StackPanel>
                 <StackPanel x:Name="SupplementPanel" Visibility="{Binding UseSupplementary, Converter={StaticResource VisibleWhenTrue}, FallbackValue=Collapsed}">
                     <TextBlock x:Name="WeeklyHeading" Text="매주 반복" FontWeight="SemiBold" Margin="0,0,0,8"/>
                     <WrapPanel>
@@ -107,7 +131,7 @@
                         <TextBlock Text="날짜"/><TextBlock Grid.Column="1" Text="교시"/>
                         <TextBlock Grid.Column="2" Text="교과"/><TextBlock Grid.Column="3" Text="반"/>
                     </Grid>
-                    <ItemsControl x:Name="LessonRows" ItemsSource="{Binding Lessons}">
+                    <ItemsControl x:Name="LessonRows" ItemsSource="{Binding VisibleLessons}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Grid Margin="0,3">
@@ -117,7 +141,7 @@
                                     </Grid.ColumnDefinitions>
                                     <DatePicker SelectedDate="{Binding Date}" Margin="0,0,8,0" VerticalAlignment="Top"
                                                 AutomationProperties.Name="수업 날짜"/>
-                                    <ComboBox Grid.Column="1" ItemsSource="{x:Static local:VacationLessonDraft.PeriodNumbers}"
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding DataContext.PeriodNumbers, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                               SelectedItem="{Binding PeriodNumber}" AutomationProperties.Name="교시"
                                               Margin="0,0,8,0" VerticalAlignment="Top" MinHeight="32"/>
                                     <TextBox Grid.Column="2" Style="{StaticResource CellInput}" Margin="0,0,8,0"

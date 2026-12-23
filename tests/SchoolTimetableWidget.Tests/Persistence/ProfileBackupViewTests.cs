@@ -39,6 +39,23 @@ public class ProfileBackupViewTests
             Assert.Equal(session.Current.Display, runtime.Display.Current); Assert.Equal(session.Current.DisplayPresets.Items, runtime.Display.CommittedPresets.Items); }
     });
     [Fact]
+    public void MixedSemesterPreviewNamesEachVisibleSize() => HighlightTestDispatcher.Run(() =>
+    {
+        using var temp = new TempProfile(); using var store = new JsonProfileStore(temp.Directory);
+        var runtime = new ProfileRuntime(new ProfileSession(store), () => { }, _ => { });
+        var first = runtime.Session.Current.ActiveSemester;
+        var candidate = new ProfileSnapshot([first, new(Guid.NewGuid(), "겨울", first.Timetable,
+            SchoolDays.VariablePeriodTests.Schedule(10), [])], first.SemesterId, false);
+        var summary = new ProfileBackupActions(runtime, Clock(), new Dialogs()).Summary(candidate);
+        Assert.Contains("35칸", summary);
+        Assert.Contains("7교시", summary);
+        Assert.Contains("겨울", summary);
+        Assert.Contains("50칸", summary);
+        Assert.Contains("10교시", summary);
+        Assert.DoesNotContain("학기마다 35칸", summary);
+    });
+
+    [Fact]
     public void FileDialogsAreDedicatedAndBackupUsesApplicationClock() => HighlightTestDispatcher.Run(() =>
     {
         using var temp = new TempProfile(); using var store = new JsonProfileStore(temp.Directory);

@@ -21,7 +21,7 @@ public class WeeklyTimetablePresentationTests
             new TimetableCell(cell.Day, cell.PeriodNumber, new TimetableCellValue($"{cell.PeriodNumber}:{cell.Day}", ""))));
         var model = new WeeklyTimetableViewModel(week);
         Assert.Equal(35, model.Cells.Count);
-        Assert.Equal(week.Cells.Select(cell => cell.Value.SubjectText), model.Cells.Select(cell => cell.DisplayText));
+        Assert.Equal(week.Cells.Take(35).Select(cell => cell.Value.SubjectText), model.Cells.Select(cell => cell.DisplayText));
         Assert.Equal("1:Monday", model.Cells[0].DisplayText);
         Assert.Equal("2:Monday", model.Cells[5].DisplayText);
         Assert.Equal("7:Friday", model.Cells[34].DisplayText);

@@ -36,6 +36,9 @@ public class ImportViewTests
             var selector = (ComboBox)window.FindName("CandidateSelector");
             Assert.Equal(2, selector.Items.Count); Assert.Equal(-1, selector.SelectedIndex);
             var apply = (Button)window.FindName("ApplyButton");
+            Assert.Equal("1~7교시 적용", apply.Content);
+            Assert.Contains(Descendants<TextBlock>(apply), text => text.Text == "1~7교시 적용");
+            Assert.Contains(Descendants<TextBlock>((FrameworkElement)window.Content), text => text.Text.Contains("기본 시간표의 1~7교시"));
             Assert.False(apply.IsEnabled);
             selector.SelectedIndex = 1;
             Layout((FrameworkElement)window.Content);
@@ -43,7 +46,7 @@ public class ImportViewTests
             Assert.Equal(35, items.Items.Count);
             var fields = Descendants<TextBlock>(items).ToArray();
             Assert.Equal(70, fields.Length);
-            Assert.Equal(session.SelectedCandidate!.Timetable.Cells.SelectMany(c => new[] { c.Value.SubjectText, c.Value.ClassText }), fields.Select(t => t.Text));
+            Assert.Equal(session.SelectedCandidate!.Timetable.Cells.Take(35).SelectMany(c => new[] { c.Value.SubjectText, c.Value.ClassText }), fields.Select(t => t.Text));
             Assert.False(apply.IsEnabled);
             ((CheckBox)window.FindName("MappingConfirmation")).IsChecked = true;
             Drain(window);
@@ -51,7 +54,42 @@ public class ImportViewTests
             Assert.Same(session.ApplyCommand, apply.Command);
             apply.Command.Execute(null);
             Assert.True(session.IsClosed); Assert.True(session.IsApplied);
-            Assert.Equal(session.SelectedCandidate.Timetable.Cells.Select(c => c.Value), target.Cells.Select(c => c.Value));
+            Assert.Equal(session.SelectedCandidate.Timetable.Cells.Take(35).Select(c => c.Value), target.Cells.Select(c => c.Value));
+        }
+        finally { window.Close(); }
+    });
+
+    [Theory]
+    [InlineData(10, 8, "9교시부터는 현재 시간표를 유지합니다.")]
+    [InlineData(8, 10, "9교시부터는 적용되지 않습니다.")]
+    public void PreviewBindsEveryVisibleRowAndUpdatesRangeAfterReread(int visible, int source, string notice)
+        => HighlightTestDispatcher.Run(() =>
+    {
+        var original = WeeklyTimetable.Empty().WithCellValue(SchoolDay.Friday, 10, new("기존 수업", ""));
+        var model = new WeeklyTimetableViewModel(original, visiblePeriodCount: visible);
+        var session = new TimetableImportActions(new ImportTransactionTests.MemoryClipboard())
+            .CreateSession(model, TimetableImportMode.Canonical);
+        session.LoadText(CanonicalTimetableImporter.CreateTemplate());
+        var rows = ImportFixtures.Canonical(source);
+        rows[source][10] = "원본 반";
+        var window = new TimetableImportWindow(session, () => session.LoadText(new ClipboardTable(rows).ToTsv()));
+        try
+        {
+            var root = (FrameworkElement)window.Content;
+            Layout(root);
+            var button = (Button)window.FindName("ApplyButton");
+            Assert.Equal("1~7교시 적용", button.Content);
+            ((Button)window.FindName("ReadClipboardButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Layout(root);
+            Assert.Equal("1~8교시 적용", button.Content);
+            Assert.Contains(Descendants<TextBlock>(root), text => text.Text.Contains(notice));
+            var items = (ItemsControl)window.FindName("PreviewCells");
+            Assert.Equal(visible, Assert.Single(Descendants<UniformGrid>(items)).Rows);
+            Assert.Equal(visible * 5, items.Items.Count);
+            var fields = Descendants<TextBlock>(items).Select(text => text.Text).ToArray();
+            Assert.True(session.TryApply());
+            Assert.Equal(model.Cells.SelectMany(c => new[] { c.Value.SubjectText, c.Value.ClassText }), fields);
+            Assert.Equal("기존 수업", model.CommittedTimetable[SchoolDay.Friday, 10].Value.SubjectText);
         }
         finally { window.Close(); }
     });
@@ -92,6 +130,21 @@ public class ImportViewTests
             Assert.False(((Button)window.FindName("ApplyButton")).IsEnabled);
         }
         finally { window.Close(); }
+    });
+
+    [Fact]
+    public void TemplateCommandCopiesCurrentSemesterRows() => HighlightTestDispatcher.Run(() =>
+    {
+        var clipboard = new ImportTransactionTests.MemoryClipboard();
+        var target = new WeeklyTimetableViewModel(WeeklyTimetable.Empty(), visiblePeriodCount: 10);
+        var view = new WeeklyTimetableView { DataContext = target, ImportActions = new(clipboard) };
+        Layout(view);
+        TimetableImportCommands.CopyTemplate.Execute(null, view);
+        var table = ClipboardTable.Parse(clipboard.Text);
+        Assert.Equal(11, table.RowCount);
+        Assert.Equal(11, table.ColumnCount);
+        Assert.Equal("10", table[10, 0]);
+        Assert.All(CanonicalTimetableImporter.Import(table).Timetable.Cells, cell => Assert.True(cell.Value.IsBlank));
     });
 
     [Fact]
