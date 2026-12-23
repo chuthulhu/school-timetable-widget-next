@@ -15,7 +15,7 @@ GitHub Releases 기반 자동 업데이트([ADR 0032](docs/adr/0032-automatic-up
   Windows 시스템 시계는 변경하지 않습니다. [정책과 검증 범위](docs/KRISS-TIME-SYNC.md).
 - 표시 프리셋과 사용자 프리셋, 요소별 글꼴/크기/형식, bundled/system/online 글꼴,
   한 프리셋의 `.stwpreset` 가져오기/내보내기.
-- 방학 기간과 보충 수업 설정, 날짜별 요일 대체([ADR 0039](docs/adr/0039-vacation-periods-and-weekday-substitution.md)).
+- 방학 기간별 일과 시간과 보충 수업 설정, 날짜별 요일 대체([ADR 0039](docs/adr/0039-vacation-periods-and-weekday-substitution.md)).
 - profile v6 저장, 전체 학기를 포함하는 `.stwbackup` 백업/복원,
   손상된 원본 보존 및 명시적 복구.
 - 여러 Semester Sets의 생성·전환·이름 변경·비활성 학기 삭제.
@@ -46,7 +46,7 @@ dotnet test --no-build
 
 새 PC 준비, 선택적 bootstrap, 격리된 TEMP profile 실행과 정상 실행 방법은
 [Development](docs/DEVELOPMENT.md)를 읽으세요.
-최근 자동 검증(2026-12-23, PR #21 `0893417`)은 **Windows 1,538 tests, Linux Core 322 tests, 실패/skip 0**이며,
+최근 main 자동 검증(2026-12-23, v0.6.0 `07ff84f`)은 **Windows 1,719 tests, Linux Core 404 tests, 실패/skip 0**이며,
 Windows build warning/error 0, 격리된 bootstrap 검증 18개 통과입니다.
 검증 commit과 증거 한계는 [Continuity](docs/CONTINUITY.md)에 기록합니다.
 
