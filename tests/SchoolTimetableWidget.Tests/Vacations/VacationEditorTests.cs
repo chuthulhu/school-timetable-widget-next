@@ -10,6 +10,7 @@ using SchoolTimetableWidget.Desktop.Features.Persistence;
 using SchoolTimetableWidget.Desktop.Features.Vacations;
 using SchoolTimetableWidget.Desktop.Infrastructure.Persistence;
 using SchoolTimetableWidget.Tests.DateOverrides;
+using SchoolTimetableWidget.Tests.PeriodScheduleEditing;
 using SchoolTimetableWidget.Tests.Persistence;
 using SchoolTimetableWidget.Tests.Timetable;
 
@@ -22,8 +23,9 @@ public class VacationEditorTests
     {
         var vacation = Winter.WithSupplementary(WeeklyTimetable.Empty()).WithLessons(
             [new(Today, 9, new("보이는 수업", "")), new(Today, 10, new("숨긴 수업", ""))]);
-        var target = new RuntimeVacations([vacation]);
-        var session = new VacationEditSession(target, WeeklyTimetable.Empty(), () => Today, visiblePeriodCount: 9);
+        var schedule = VariablePeriodEditorTests.Schedule(9);
+        var target = new RuntimeVacations([vacation], getBaseSchedule: () => schedule);
+        var session = new VacationEditSession(target, WeeklyTimetable.Empty(), () => Today);
         var window = new VacationEditorWindow(session);
         try
         {
@@ -46,6 +48,174 @@ public class VacationEditorTests
 
     private static readonly DateOnly Today = new(2026, 12, 31);
     private static readonly VacationPeriod Winter = new(Guid.NewGuid(), "겨울", Today, new(2027, 2, 28), null, null);
+
+    [Fact]
+    public void VacationScheduleInputsSurviveTogglesModeAndSelectionChanges() => HighlightTestDispatcher.Run(() =>
+    {
+        var target = new RuntimeVacations([Winter]);
+        var session = new VacationEditSession(target, DayFixtures.Week(), () => Winter.End.AddDays(1));
+        var window = new VacationEditorWindow(session);
+        try
+        {
+            Drain(window);
+            var toggle = Assert.IsType<CheckBox>(window.FindName("ScheduleToggle"));
+            var panel = (FrameworkElement)window.FindName("SchedulePanel");
+            Assert.Equal("방학 일과 시간 사용", toggle.Content);
+            Assert.False(toggle.IsChecked);
+            Assert.Equal(Visibility.Collapsed, panel.Visibility);
+            toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+            Drain(window);
+            Assert.Equal(Visibility.Visible, panel.Visibility);
+            var root = (FrameworkElement)window.Content;
+            root.Measure(new Size(800, 680)); root.Arrange(new Rect(0, 0, 800, 680)); root.UpdateLayout(); Drain(window);
+            var rows = (ItemsControl)window.FindName("ScheduleRows");
+            Assert.Equal(7, rows.Items.Count);
+            var row = (Grid)VisualTreeHelper.GetChild(rows.ItemContainerGenerator.ContainerFromIndex(0), 0);
+            var inputs = row.Children.OfType<TextBox>().ToArray();
+            Assert.Equal(new[] { "09:00", "09:50" }, inputs.Select(input => input.Text));
+            inputs[0].Text = "08:15";
+            inputs[1].Text = "08:55";
+            toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, false);
+            Drain(window);
+            Assert.Equal(Visibility.Collapsed, panel.Visibility);
+            ((RadioButton)window.FindName("SupplementChoice")).SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+            toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+            Drain(window);
+            Assert.True(session.Selected!.UseSupplementary);
+            Assert.Equal(Visibility.Visible, panel.Visibility);
+            Click(window, "AddButton"); Drain(window);
+            Assert.False(toggle.IsChecked);
+            ((ListBox)window.FindName("PeriodList")).SelectedIndex = 0;
+            Drain(window);
+            Assert.True(toggle.IsChecked);
+            ((RadioButton)window.FindName("EmptyChoice")).SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+            Drain(window);
+            Assert.Equal(Visibility.Visible, panel.Visibility);
+            Assert.Equal("수업이 있는 방학 날짜에 이 시각을 사용합니다. 날짜별로 정한 일과가 있으면 그 일과가 먼저입니다.",
+                ((TextBlock)window.FindName("ScheduleNote")).Text);
+            Assert.Null(Winter.Schedule);
+            Click(window, "ApplyButton");
+            Assert.True(session.IsApplied);
+            Assert.True(target.Items[0].IsEmpty);
+            var first = target.Items[0].Schedule!.Periods[0];
+            Assert.Equal((new TimeOnly(8, 15), new TimeOnly(8, 55)), (first.Start, first.End));
+            Assert.Null(target.Items[1].Schedule);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public void NewVacationCopiesTheSemesterOnceAndKeepsTimeEditsWithSupplementaryClasses()
+    {
+        var schedule = VariablePeriodEditorTests.Schedule(10);
+        var target = new RuntimeVacations(getBaseSchedule: () => schedule);
+        var session = new VacationEditSession(target, DayFixtures.Week(), () => Today);
+        session.Add();
+        var draft = session.Selected!;
+        Assert.False(draft.UseSchedule);
+        draft.UseSchedule = true;
+        var rows = draft.ScheduleDraft.Rows;
+        Assert.Equal(10, rows.Count);
+        Assert.Equal("08:00", rows[0].StartText);
+        Assert.Equal("17:50", rows[^1].EndText);
+        Assert.False(draft.ScheduleDraft.CanAddPeriod);
+        Assert.False(draft.ScheduleDraft.CanRemoveLastPeriod);
+        rows[0].StartText = "07:45";
+        draft.UseSupplementary = true;
+        session.CopyBase();
+        draft.AddLesson();
+        draft.Lessons[0].SubjectText = "특강";
+        draft.IsEmpty = true;
+        draft.UseSchedule = false;
+        draft.UseSupplementary = true;
+        draft.UseSchedule = true;
+        Assert.Equal("07:45", draft.ScheduleDraft.Rows[0].StartText);
+        Assert.True(session.TryApply());
+        var saved = Assert.Single(target.Items);
+        Assert.Equal("특강", Assert.Single(saved.Lessons).Value.SubjectText);
+        Assert.Equal("Monday-10", saved.Supplementary![SchoolDay.Monday, 10].Value.SubjectText);
+        Assert.Equal(new TimeOnly(7, 45), saved.Schedule!.Periods[0].Start);
+        Assert.Equal(new TimeOnly(8, 0), schedule.Periods[0].Start);
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void VacationTimeErrorsSelectTheNamedDraftAndBlockTheWholeListUntilCorrected(bool supplementary)
+    {
+        var writes = 0;
+        var schedule = VariablePeriodEditorTests.Schedule(9);
+        var target = new RuntimeVacations([Winter], _ => { writes++; return null; }, getBaseSchedule: () => schedule);
+        var session = new VacationEditSession(target, DayFixtures.Week(), () => Winter.End.AddDays(1));
+        var winter = session.Selected!;
+        winter.Name = " 겨울 특강 ";
+        winter.UseSupplementary = supplementary;
+        winter.UseSchedule = true;
+        var rows = winter.ScheduleDraft.Rows;
+        session.Add();
+        var other = session.Selected!;
+        other.Name = "봄";
+        rows[7].StartText = rows[7].EndText = "";
+        Assert.False(session.TryApply());
+        Assert.Same(winter, session.Selected);
+        Assert.Equal("'겨울 특강': 8교시 시작 시간이 올바르지 않습니다. 24시간제 HH:mm으로 입력하세요.", session.ErrorText);
+        Assert.Equal("", rows[7].StartText);
+        Assert.Equal("16:00", rows[8].StartText);
+        rows[8].StartText = rows[8].EndText = "";
+        rows[7].StartText = "15:00";
+        Assert.False(session.TryApply());
+        Assert.StartsWith("'겨울 특강': 8교시 종료 시간", session.ErrorText);
+        rows[7].EndText = "15:50";
+        rows[7].StartText = "14:49";
+        Assert.False(session.TryApply());
+        Assert.StartsWith("'겨울 특강': 7교시와 8교시", session.ErrorText);
+        rows[7].StartText = rows[7].EndText = "";
+        rows[6].EndText = "25:99";
+        Assert.False(session.TryApply());
+        Assert.StartsWith("'겨울 특강': 7교시 종료 시간", session.ErrorText);
+        Assert.Equal("25:99", rows[6].EndText);
+        Assert.False(session.IsClosed);
+        Assert.Equal(0, writes);
+        Assert.Same(Winter, Assert.Single(target.Items));
+        rows[6].EndText = "14:50";
+        Assert.True(session.TryApply());
+        Assert.Equal(1, writes);
+        Assert.Equal(7, target.Items[0].Schedule!.PeriodCount);
+        Assert.Equal("봄", target.Items[1].Name);
+    }
+
+    [Fact]
+    public void UnchangedVacationTimesPreserveExactHiddenTailAndEditingReplacesOnlyWithVisibleRows()
+    {
+        var times = new PeriodSchedule(VariablePeriodEditorTests.Schedule(10).Periods.Select(p =>
+            new PeriodDefinition(p.PeriodNumber, p.Start.Add(TimeSpan.FromTicks(1)), p.End)));
+        var target = new RuntimeVacations([Winter.WithSchedule(times)]);
+        var session = new VacationEditSession(target, DayFixtures.Week(), () => Today);
+        var draft = session.Selected!;
+        Assert.True(draft.UseSchedule);
+        Assert.Equal(7, draft.ScheduleDraft.Rows.Count);
+        draft.ScheduleDraft.Rows[0].StartText = "07:30";
+        draft.ScheduleDraft.Rows[0].StartText = "08:00";
+        draft.UseSupplementary = true;
+        Assert.True(session.TryApply());
+        Assert.Same(times, target.Items[0].Schedule);
+        var edit = new VacationEditSession(target, DayFixtures.Week(), () => Today);
+        edit.Selected!.ScheduleDraft.Rows[0].StartText = "07:30";
+        Assert.True(edit.TryApply());
+        var saved = target.Items[0].Schedule!;
+        Assert.Equal(7, saved.PeriodCount);
+        Assert.Equal(new TimeOnly(7, 30), saved.Periods[0].Start);
+        var longer = VariablePeriodEditorTests.Schedule(9);
+        var expanded = new RuntimeVacations(target.Items, getBaseSchedule: () => longer);
+        var reopen = new VacationEditSession(expanded, DayFixtures.Week(), () => Today);
+        Assert.Equal(9, reopen.Selected!.ScheduleDraft.Rows.Count);
+        Assert.All(reopen.Selected.ScheduleDraft.Rows.Skip(7), row =>
+        {
+            Assert.Empty(row.StartText);
+            Assert.Empty(row.EndText);
+        });
+        Assert.True(reopen.TryApply());
+        Assert.Same(saved, expanded.Items[0].Schedule);
+    }
 
     [Fact]
     public void WholeListUsesApplicationDateAndRejectsNamedInvalidRangesBeforeOneSave()

@@ -5,9 +5,11 @@ using SchoolTimetableWidget.Core.Features.Timetable;
 using SchoolTimetableWidget.Core.Time;
 using SchoolTimetableWidget.Desktop.Features.CurrentStatus;
 using SchoolTimetableWidget.Desktop.Features.Persistence;
+using SchoolTimetableWidget.Desktop.Features.Vacations;
 using SchoolTimetableWidget.Desktop.Infrastructure.Persistence;
 using SchoolTimetableWidget.Tests.DateOverrides;
 using SchoolTimetableWidget.Tests.Persistence;
+using SchoolTimetableWidget.Tests.PeriodScheduleEditing;
 using SchoolTimetableWidget.Tests.Time;
 using SchoolTimetableWidget.Tests.Timetable;
 
@@ -63,6 +65,130 @@ public class VacationRuntimeTests
             if (Fail) throw new IOException("test");
         }
     }
+
+    [Fact]
+    public void VacationScheduleUsesTheSemesterAtOpenAndRejectsChangedSources()
+    {
+        var initial = Profile(Empty);
+        var store = new Store(initial);
+        var runtime = new ProfileRuntime(new(store), () => { }, _ => { });
+        var first = new VacationEditSession(runtime.Vacations, runtime.Timetable.CommittedTimetable, () => Wednesday);
+        first.Selected!.UseSchedule = true;
+        var change = runtime.ScheduleEditor.CreateSession();
+        change.Rows[0].StartText = "08:05";
+        change.AddPeriod();
+        Assert.True(change.TryApply());
+        Assert.False(first.TryApply());
+        Assert.Equal("09:00", first.Selected.ScheduleDraft.Rows[0].StartText);
+        Assert.Null(runtime.Vacations.Get(Wednesday)!.Schedule);
+        var next = new VacationEditSession(runtime.Vacations, runtime.Timetable.CommittedTimetable, () => Wednesday);
+        var draft = next.Selected!;
+        draft.UseSchedule = true;
+        Assert.Equal("08:05", draft.ScheduleDraft.Rows[0].StartText);
+        Assert.Equal(8, draft.ScheduleDraft.Rows.Count);
+        Assert.Equal("17:00", draft.ScheduleDraft.Rows[7].StartText);
+        Assert.Null(runtime.Semesters.Create("다음 학기", false));
+        Assert.False(next.TryApply());
+        Assert.False(next.IsClosed);
+        Assert.Contains("학기", next.ErrorText);
+        Assert.Equal("08:05", draft.ScheduleDraft.Rows[0].StartText);
+        Assert.Null(runtime.Session.Current.SemesterSets[0].Vacations[0].Schedule);
+        Assert.Empty(runtime.Vacations.Items);
+        Assert.Equal(2, store.Writes);
+    }
+
+    [Theory]
+    [InlineData("direct")] [InlineData("link")] [InlineData("empty")] [InlineData("supplement")]
+    public void VacationScheduleSaveRefreshesOnlyAfterSuccessAndDisablingRestoresSemesterTimes(string mode)
+        => HighlightTestDispatcher.Run(() =>
+    {
+        var initial = mode switch
+        {
+            "direct" => Profile(Empty, new DateSpecificOverride(Wednesday, DayFixtures.Day(), null)),
+            "link" => Profile(Empty, new DateSpecificOverride(Wednesday, null, null, SchoolDay.Friday)),
+            "supplement" => Profile(Classes),
+            _ => Profile(Empty)
+        };
+        var store = new Store(initial) { Fail = true };
+        var clock = new FakeApplicationClock(DayFixtures.Time(9, 8, 10));
+        var header = new CurrentStatusHeaderViewModel();
+        CurrentStatusRefreshLoop? loop = null;
+        var runtime = new ProfileRuntime(new(store), () => loop!.RefreshNow(), _ => { });
+        var model = runtime.Timetable;
+        using var refresh = loop = new(clock, runtime.Resolve, header, model, () => true);
+        refresh.RefreshNow();
+        var before = mode == "empty" ? "방학 중" : "1교시까지 50분";
+        Assert.Equal(before, header.StatusText);
+        var session = new VacationEditSession(runtime.Vacations, model.CommittedTimetable, () => Wednesday);
+        var draft = session.Selected!;
+        Assert.False(draft.UseSchedule);
+        draft.UseSchedule = true;
+        draft.ScheduleDraft.Rows[0].StartText = "08:00";
+        draft.ScheduleDraft.Rows[0].EndText = "08:30";
+        Assert.False(session.TryApply());
+        Assert.StartsWith("저장하지 못했습니다.", session.ErrorText);
+        Assert.False(session.IsClosed);
+        Assert.Same(initial, runtime.Session.Current);
+        Assert.Null(runtime.Vacations.Get(Wednesday)!.Schedule);
+        Assert.True(draft.UseSchedule);
+        Assert.Equal("08:00", draft.ScheduleDraft.Rows[0].StartText);
+        Assert.Equal(before, header.StatusText);
+        Assert.Equal(1, clock.ReadCount);
+        store.Fail = false;
+        Assert.True(session.TryApply());
+        Assert.Equal(2, clock.ReadCount);
+        Assert.Equal(new TimeOnly(8, 30), runtime.Session.Current.ActiveSemester.Vacations[0].Schedule!.Periods[0].End);
+        Assert.Equal(mode == "empty" ? "방학 중" : "1교시 · 종료까지 20분", header.StatusText);
+        if (mode == "empty") Assert.DoesNotContain(model.Cells, c => c.IsCurrent);
+        else Assert.Same(model.Columns[2].Cells[0], Assert.Single(model.Cells, c => c.IsCurrent));
+
+        var reopen = new VacationEditSession(runtime.Vacations, model.CommittedTimetable, () => Wednesday);
+        Assert.True(reopen.Selected!.UseSchedule);
+        var first = reopen.Selected.ScheduleDraft.Rows[0];
+        Assert.Equal("08:00", first.StartText);
+        first.StartText = "bad";
+        reopen.Selected.UseSchedule = false;
+        Assert.True(reopen.TryApply());
+        Assert.Null(runtime.Vacations.Get(Wednesday)!.Schedule);
+        Assert.Null(runtime.Session.Current.ActiveSemester.Vacations[0].Schedule);
+        Assert.Equal(3, store.Writes);
+        Assert.Equal(3, clock.ReadCount);
+        Assert.Equal(before, header.StatusText);
+        Assert.DoesNotContain(model.Cells, c => c.IsCurrent);
+    });
+
+    [Fact]
+    public void MidnightSelectsAndReleasesVacationTimesForADatedLesson() => HighlightTestDispatcher.Run(() =>
+    {
+        var vacation = Empty.WithSupplementary(WeeklyTimetable.Empty())
+            .WithLessons([new(Wednesday, 3, new("특강", ""))]).WithSchedule(VariablePeriodEditorTests.Schedule(7));
+        var runtime = new ProfileRuntime(new(new Store(Profile(vacation))), () => { }, _ => { });
+        var clock = new FakeApplicationClock(DayFixtures.Time(8, 23, 59, 59));
+        var header = new CurrentStatusHeaderViewModel();
+        var model = runtime.Timetable;
+        using var loop = new CurrentStatusRefreshLoop(clock, runtime.Resolve, header, model, () => true);
+        loop.RefreshNow();
+        var columns = model.Columns;
+        Assert.Equal("오늘 수업 종료", header.StatusText);
+        foreach (var (time, status, highlighted) in new[]
+        {
+            (DayFixtures.Time(9, 0, 0), "3교시까지 10시간", false),
+            (DayFixtures.Time(9, 10, 0), "3교시 · 종료까지 50분", true),
+            (DayFixtures.Time(9, 10, 50), "오늘 수업 종료", false),
+            (DayFixtures.Time(9, 23, 59, 59), "오늘 수업 종료", false),
+            (DayFixtures.Time(10, 0, 0), "1교시까지 9시간", false)
+        })
+        {
+            clock.CurrentSnapshot = time;
+            loop.RefreshNow();
+            Assert.Same(columns, model.Columns);
+            Assert.Same(time.Date == Wednesday ? vacation.Schedule : runtime.Schedule.Current, loop.CurrentConfiguration!.Schedule);
+            Assert.Equal(status, header.StatusText);
+            if (highlighted) Assert.Same(columns[2].Cells[2], Assert.Single(model.Cells, c => c.IsCurrent));
+            else Assert.DoesNotContain(model.Cells, c => c.IsCurrent);
+        }
+        Assert.Equal(6, clock.ReadCount);
+    });
 
     [Fact]
     public void BothEndsOfWinterAreIncludedButSundayStillShowsWeekend() => HighlightTestDispatcher.Run(() =>

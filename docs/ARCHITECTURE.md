@@ -1546,6 +1546,9 @@ base period is filled, including via a linked weekday, requests the shared
 refresh immediately after persistence. The clock loop still owns the snapshot.
 
 Date and vacation drafts retain all rows behind the visible prefix. Detaching a
-link snapshots the full source weekday. Date times use the shared time draft with
-a fixed visible size, optional trailing pairs and an unchanged-schedule fast path.
-Vacation times are stored and resolved independently of supplementary classes.
+link snapshots the full source weekday. Date and vacation editors both use
+`PeriodScheduleEditSession` with a fixed visible size and optional trailing pairs.
+Unchanged fields preserve the original schedule. `VacationEditSession` captures
+the semester schedule through `RuntimeVacations` at open. It uses that snapshot for
+row counts and initial times, then validates enabled schedules before saving the
+whole list. Vacation times remain independent of supplementary classes.

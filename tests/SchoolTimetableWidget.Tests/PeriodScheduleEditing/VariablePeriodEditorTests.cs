@@ -113,8 +113,9 @@ public class VariablePeriodEditorTests
         var week = WeeklyTimetable.Empty().WithCellValue(SchoolDay.Monday, 10, new("숨김", ""));
         var vacation = new VacationPeriod(Guid.NewGuid(), "방학", date, date.AddDays(5), week,
             [new(date.AddDays(5), 10, new("숨긴 특강", ""))], schedule);
-        var target = new RuntimeVacations([vacation]);
-        var session = new VacationEditSession(target, WeeklyTimetable.Empty(), () => date, visiblePeriodCount: 7);
+        var semester = Schedule(7);
+        var target = new RuntimeVacations([vacation], getBaseSchedule: () => semester);
+        var session = new VacationEditSession(target, WeeklyTimetable.Empty(), () => date);
         var draft = session.Selected!;
         Assert.Equal(7, draft.Rows.Count);
         Assert.Empty(draft.VisibleLessons);

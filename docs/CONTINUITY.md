@@ -23,6 +23,27 @@ not authoritative and are not needed to build or resume development.
 
 ## Verified implementation baseline
 
+### Vacation schedule editing, Task 2 — 2026-12-23
+
+[ADR 0040](adr/0040-variable-period-count.md) and the [editor guide](DATE-OVERRIDES.md)
+cover 방학 일과 시간 사용 in both vacation modes. Each vacation keeps its own draft.
+Unchecked schedules save as null. Enabled schedules use the date editor's time rules.
+Applying the list refreshes the displayed week and today's status after a successful
+save. Wider import and share formats remain Task 3.
+
+Windows checks used repository-local temporary data, fake clocks and unshown WPF objects.
+
+- `dotnet build SchoolTimetableWidget.sln --no-restore -p:UseSharedCompilation=false`
+  finished with **0 warnings, 0 errors**.
+- `dotnet test SchoolTimetableWidget.sln --no-restore --no-build` with a
+  `FullyQualifiedName` filter covering CurrentStatus, DataInterchange, DateOverrides,
+  DisplaySettings, Periods, PeriodScheduleEditing, Persistence, SchoolDays, Semesters,
+  Time, Timetable, TimetableImport, Vacations, WindowPlacement and WidgetMenu passed
+  **1,502 tests, 0 failed, 0 skipped**.
+- Outside the implementer's sandbox, the full Windows suite then passed **1,643 tests,
+  0 failed, 0 skipped**. The Core-only suite, in a separate copy, passed **347 tests,
+  0 failed, 0 skipped**. **Native checks have not been performed for this change.**
+
 ### Variable period count and storage, Task 1 — 2026-12-23
 
 [ADR 0040](adr/0040-variable-period-count.md) implements the first task of the
@@ -30,7 +51,7 @@ not authoritative and are not needed to build or resume development.
 The semester schedule sets the visible count from seven through ten. The profile and
 backup keep hidden cells and lessons. Each vacation in unreleased v6 now requires
 `periodSchedule` (nullable). Date, vacation and semester schedules are selected in that
-order. The vacation schedule editor remains Task 2. Import and share v1 still transfer
+order. Task 2 adds the vacation schedule editor. Import and share v1 still transfer
 seven rows, preserving later rows on Apply. Wider formats remain Task 3.
 
 Windows verification used repository-local temporary data and unshown WPF objects.

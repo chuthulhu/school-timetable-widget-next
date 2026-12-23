@@ -19,6 +19,32 @@ namespace SchoolTimetableWidget.Tests.DateOverrides;
 public class DateOverrideViewTests
 {
     [Fact]
+    public void DateScheduleExplainsFallbackAndCopiesVacationTimes() => HighlightTestDispatcher.Run(() =>
+    {
+        var date = DayFixtures.Monday;
+        var vacation = new VacationPeriod(Guid.NewGuid(), "방학", date, date, null, schedule: DayFixtures.ShortSchedule());
+        var store = new RuntimeDateOverrides();
+        var editor = new DateOverrideEditor(store, DayFixtures.Week, DayFixtures.Schedule, _ => { }, _ => vacation);
+        var window = new DateOverrideEditorWindow(editor, date);
+        try
+        {
+            Click(window, "BeginButton"); Layout((FrameworkElement)window.Content);
+            Assert.Contains(Descendants<TextBlock>((FrameworkElement)window.Content),
+                block => block.Text.Contains("체크 해제 후 적용하면 방학 일과 또는 기본 일과로 돌아갑니다."));
+            ((CheckBox)window.FindName("ScheduleToggle")).IsChecked = true;
+            Drain(window);
+            Assert.Equal("13:00", window.Session!.ScheduleDraft.Rows[4].StartText);
+            Click(window, "ApplyButton");
+            Assert.Same(vacation.Schedule, store.Get(date)!.Schedule);
+            var reopen = editor.CreateSession(date);
+            reopen.UseSchedule = false;
+            Assert.True(reopen.TryApply());
+            Assert.Null(store.Get(date));
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public void DateSelectionLocksTargetAndBothIndependentTogglesBindCompleteDrafts() => HighlightTestDispatcher.Run(() =>
     {
         var store = new RuntimeDateOverrides(); var refreshes = 0;

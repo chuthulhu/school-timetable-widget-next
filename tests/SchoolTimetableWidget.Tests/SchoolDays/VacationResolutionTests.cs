@@ -67,6 +67,46 @@ public class VacationResolutionTests
     }
 
     [Fact]
+    public void VacationTimesDoNotCreateClassesInAnEmptyWeek()
+    {
+        var vacation = Winter.WithSchedule(VariablePeriodTests.Schedule(9));
+        var result = EffectiveDayResolver.Resolve(Wednesday, Base, Schedule, null, vacation);
+        Assert.Same(vacation.Schedule, result.Schedule);
+        Assert.Empty(result.ActivePeriods);
+        Assert.True(result.IsVacationDay);
+    }
+
+    [Theory]
+    [InlineData(false, false, 9)]
+    [InlineData(true, false, 8)]
+    [InlineData(false, true, 7)]
+    [InlineData(true, true, 7)]
+    public void DateThenVacationThenSemesterSuppliesAllTimesForEveryClassSource(
+        bool vacationTimes, bool dateTimes, int firstHour)
+    {
+        var times = vacationTimes ? Shift(-1) : null;
+        var specific = dateTimes ? Shift(-2) : null;
+        var empty = Winter.WithSchedule(times);
+        var direct = DayTimetable.FromBase(Base, SchoolDay.Wednesday);
+        var days = new[]
+        {
+            EffectiveDayResolver.Resolve(Wednesday, Base, Schedule, new(Wednesday, direct, specific), empty),
+            EffectiveDayResolver.Resolve(Wednesday, Base, Schedule, new(Wednesday, null, specific, SchoolDay.Friday), empty),
+            EffectiveDayResolver.Resolve(Wednesday, Base, Schedule,
+                specific is null ? null : new(Wednesday, null, specific), Classes.WithSchedule(times))
+        };
+        foreach (var day in days)
+        {
+            Assert.Equal(new TimeOnly(firstHour, 0), day.ActivePeriods[0].Start);
+            Assert.Same(specific ?? times ?? Schedule, day.Schedule);
+            Assert.Equal(day.Schedule.Periods, day.ActivePeriods);
+        }
+
+        static PeriodSchedule Shift(int hours) => new(Schedule.Periods.Select(p =>
+            new PeriodDefinition(p.PeriodNumber, p.Start.AddHours(hours), p.End.AddHours(hours))));
+    }
+
+    [Fact]
     public void ShortDirectDayUsesOnlyItsOwnCellsAndSameDayLinkRestoresBase()
     {
         var day = DayTimetable.FromBase(WeeklyTimetable.Empty(), SchoolDay.Wednesday).WithCell(1, new("수업", ""));

@@ -29,7 +29,7 @@ public sealed class ProfileRuntime
         {
             Timetable.RefreshDisplayedWeek();
             _refresh();
-        });
+        }, () => Schedule.Current);
         Timetable.GetSemesterId = () => Session.Current.ActiveSemesterId;
         Timetable.GetSemesterName = () => Session.Current.ActiveSemester.DisplayName;
         Schedule.GetSemesterId = () => Session.Current.ActiveSemesterId;

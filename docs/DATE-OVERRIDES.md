@@ -24,6 +24,8 @@ by entering a direct timetable. A schedule alone leaves the empty vacation in ef
 Under [ADR 0040](adr/0040-variable-period-count.md) choose one schedule for the
 date. Date times take precedence over vacation times, then semester times.
 Enabling a new date schedule copies the applicable vacation or semester schedule.
+Uncheck 이 날짜에 별도 일과 사용 and choose 적용 to return to the vacation schedule
+if present, otherwise to the semester schedule. The timetable choice stays independent.
 The editor shows as many rows as the semester. Missing times appear blank.
 Only trailing pairs from period eight onward may be empty. A half-filled row
 or an interior gap blocks Apply. Unchanged fields keep the stored schedule and
@@ -35,7 +37,25 @@ without a time stays on the timetable and does not count toward status.
 The shared menu places this entry immediately after `날짜별 예외 설정...`. Select a period
 on the left or choose 추가. A new period is named 방학, starts and ends on the current
 Application Clock date and uses 빈 시간표. Edit the name, inclusive dates and type on the
-right. 보충 시간표 has two sections. Either can be used alone.
+right.
+
+**방학 일과 시간 사용** is available for both 빈 시간표 and 보충 시간표.
+Check it to edit the start and end of each visible period in 24-hour `HH:mm`.
+A new schedule starts with the semester times. Switching vacations, changing type
+or unchecking and checking the box again keeps the draft for that vacation.
+Applying with the box unchecked clears its schedule and skips time validation.
+
+As in the date editor, leave only consecutive pairs at the end blank, starting
+no earlier than period eight. Unchanged fields preserve exact times and any hidden
+periods. Editing the times saves just the visible, filled prefix. A time error
+selects the vacation and prefixes the period error with its name. The entire list
+stays open for correction.
+
+Vacation times apply to classes on direct and linked days even in 빈 시간표.
+A date-specific schedule takes precedence. Setting times alone leaves the day
+at `방학 중` when it has no classes.
+
+보충 시간표 has two sections. Either can be used alone.
 
 - **매주 반복** — Choose a weekday and edit 교과 and 반. 기본 시간표 복사 fills only
   the visible repeating rows from the semester base. Hidden rows survive.
@@ -51,8 +71,8 @@ If the date is missing the message asks for it and includes the vacation name an
 Changing weekdays, selecting another period or temporarily switching to 빈 시간표 keeps
 both sections. Period choices and the list show only semester-visible periods.
 Supplementary saves retain hidden lessons and validate their dates too. Applying
-빈 시간표 still drops both sections without validating them. Either mode retains
-any existing vacation schedule. The vacation time editor is a later task.
+빈 시간표 drops both sections without validating them. The schedule checkbox
+controls times independently of both sections.
 
 삭제 changes the draft only. 적용 validates all periods together, including both ends
 across New Year. Adjacent ranges are valid. Errors identify the affected periods, for

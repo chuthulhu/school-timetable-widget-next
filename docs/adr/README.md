@@ -45,4 +45,4 @@ Current delivery: [Feature Map](../FEATURE-MAP.md).
 | [ADR 0037 — User-arranged clock area](0037-clock-area-layout.md) | Accepted — automated verification; native verification pending |
 | [ADR 0038 — Tray menu matches the widget menu look](0038-tray-menu-look.md) | Accepted — automated verification; native verification pending |
 | [ADR 0039 — Vacation periods and weekday substitution](0039-vacation-periods-and-weekday-substitution.md) | Accepted — native checks pending |
-| [ADR 0040 — Semester period count and vacation times](0040-variable-period-count.md) | Accepted — Task 1, native checks pending |
+| [ADR 0040 — Semester period count and vacation times](0040-variable-period-count.md) | Accepted — Tasks 1 and 2, native checks pending |

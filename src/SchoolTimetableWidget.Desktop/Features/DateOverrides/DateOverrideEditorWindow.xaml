@@ -38,7 +38,7 @@
      </DataTemplate></ItemsControl.ItemTemplate>
     </ItemsControl>
     <CheckBox x:Name="ScheduleToggle" Content="이 날짜에 별도 일과 사용" IsChecked="{Binding UseSchedule}" Margin="0,20,0,8"/>
-    <TextBlock Text="교시 / 시작 / 종료 (24시간제 HH:mm) — 체크 해제 후 적용하면 기본 일과로 돌아갑니다." FontSize="13" TextWrapping="Wrap" Margin="0,0,0,6"/>
+    <TextBlock Text="교시 / 시작 / 종료 (24시간제 HH:mm) — 체크 해제 후 적용하면 방학 일과 또는 기본 일과로 돌아갑니다." FontSize="13" TextWrapping="Wrap" Margin="0,0,0,6"/>
     <ItemsControl x:Name="ScheduleRows" ItemsSource="{Binding ScheduleDraft.Rows}" IsEnabled="{Binding UseSchedule}">
      <ItemsControl.ItemTemplate><DataTemplate>
       <Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>

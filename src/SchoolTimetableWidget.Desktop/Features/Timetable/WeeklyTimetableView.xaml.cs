@@ -115,8 +115,7 @@ public partial class WeeklyTimetableView : UserControl
         if (Vacations is not null && DataContext is WeeklyTimetableViewModel model &&
             GetCurrentDate is { } today && Window.GetWindow(this) is { IsVisible: true } owner)
         {
-            var session = new VacationEditSession(Vacations, model.CommittedTimetable, () => today()!.Value,
-                model.VisiblePeriodCount);
+            var session = new VacationEditSession(Vacations, model.CommittedTimetable, () => today()!.Value);
             new VacationEditorWindow(session) { Owner = owner }.ShowDialog();
         }
     }
