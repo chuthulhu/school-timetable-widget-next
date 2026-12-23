@@ -133,6 +133,11 @@ Added after the user tried the build. This task supersedes `activePeriodCount` a
 
 **Editor:** under 보충 시간표, two labelled sections. `매주 반복` keeps the weekday selector, rows and 기본 시간표 복사. `특정 날짜 수업` lists rows of date, period, 교과, 반 and a delete button, with `수업 추가`. A new row takes the last row's date and next period (capped at the last period), or the start date and period 1. Remove the 교시 수 control. Invalid rows reject Apply with the vacation name and the row's date and period in the message, keep the draft and select that vacation.
 
+Edge cases (from the read-only design check):
+- Switching between 보충 시간표 and 빈 시간표 before 적용 keeps the lesson rows. Applying 빈 시간표 drops the weekly week and all lesson rows together, without validating the hidden rows.
+- 수업 추가 copies its source date as is: it does not move a weekend date to a weekday, and an empty source date gives an empty date. 적용 then reports the row.
+- A row without a date is invalid. Its message gives the vacation name, the period and that the date is missing.
+
 **Cell labels:** a weekly cell reads `편집 대상: {name} 보충 시간표 (매주 반복)\n수요일 3교시`. A dated lesson reads `편집 대상: {name} 보충 시간표 ({yyyy년 MM월 dd일}만)\n수요일 3교시`. Clearing both texts of a dated lesson removes it.
 
 - [ ] Write failing tests first:
