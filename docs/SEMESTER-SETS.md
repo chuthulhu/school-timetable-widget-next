@@ -6,21 +6,23 @@ Implemented and accepted in ef6c977abbfdd9725183614701bb90bc3c03a5a8. Dated pend
 checkpoints below are historical; current handoff is [Continuity](CONTINUITY.md).
 Authority: user Semester Sets milestone and [ADR 0022](adr/0022-semester-ownership.md).
 
-Semester data: stable ID, display name, 35 base cells, seven base periods, independent
-DateOnly timetable and period overrides. Profile stores all semesters and a valid active ID.
+Under [ADR 0040](adr/0040-variable-period-count.md) a semester owns a stable ID,
+display name, a base week, 7–10 base periods, vacations and independent DateOnly
+timetable and period overrides. The profile stores all semesters and a valid active ID.
 Global: lunch presentation, display settings and presets/font selections.
 Machine-local: window/tray/autostart, font cache and recovery state.
 
 Switches are explicit, saved before publication, preserve viewed week and recompute today's
 status/countdown/highlight from the Application Clock and selected instructional data.
-New semesters activate only after a successful full save. Base periods always copy;
-base timetable copies only with the default-OFF option. Date overrides never copy.
+New semesters activate only after a successful full save. The first seven times
+always copy. The default-OFF option copies the whole base week, including hidden
+rows. Date overrides and vacations never copy.
 Rename retains identity; deleting an inactive semester requires confirmation. Active and
 last semesters cannot be deleted. No dates, name interpretation or automatic activation.
 
 Schema v5 replaces the single dataset with an ordered collection. v1-v4 input upgrades in
 memory to 기본 학기, without startup rewrite. Backup envelope v1 is retained and new exports
-embed profile schema v5. Full restore and recovery preserve all semesters and active ID.
+embed profile schema v6. Full restore and recovery preserve all semesters and active ID.
 
 ## Verification gates
 

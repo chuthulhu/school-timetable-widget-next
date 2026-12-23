@@ -4,6 +4,9 @@
  xmlns:local="clr-namespace:SchoolTimetableWidget.Desktop.Features.DateOverrides"
  Title="날짜별 예외 설정" Width="720" Height="740" MinWidth="580" MinHeight="480"
  WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="15">
+ <Window.Resources>
+  <BooleanToVisibilityConverter x:Key="VisibleWhenTrue"/>
+ </Window.Resources>
  <Grid Margin="20">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <StackPanel>
@@ -38,7 +41,7 @@
      </DataTemplate></ItemsControl.ItemTemplate>
     </ItemsControl>
     <CheckBox x:Name="ScheduleToggle" Content="이 날짜에 별도 일과 사용" IsChecked="{Binding UseSchedule}" Margin="0,20,0,8"/>
-    <TextBlock Text="교시 / 시작 / 종료 (24시간제 HH:mm) — 체크 해제 후 적용하면 기본 일과로 돌아갑니다." FontSize="13" TextWrapping="Wrap" Margin="0,0,0,6"/>
+    <TextBlock Text="교시 / 시작 / 종료 (24시간제 HH:mm) — 체크 해제 후 적용하면 방학 일과 또는 기본 일과로 돌아갑니다." FontSize="13" TextWrapping="Wrap" Margin="0,0,0,6"/>
     <ItemsControl x:Name="ScheduleRows" ItemsSource="{Binding ScheduleDraft.Rows}" IsEnabled="{Binding UseSchedule}">
      <ItemsControl.ItemTemplate><DataTemplate>
       <Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -48,6 +51,8 @@
       </Grid>
      </DataTemplate></ItemsControl.ItemTemplate>
     </ItemsControl>
+    <TextBlock Text="시각이 없는 교시는 이 날 수업으로 계산하지 않습니다." FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
+               Visibility="{Binding ScheduleDraft.HasOptionalTimes, Converter={StaticResource VisibleWhenTrue}, FallbackValue=Collapsed}"/>
    </StackPanel>
   </ScrollViewer>
   <StackPanel Grid.Row="3" Margin="0,8,0,0">

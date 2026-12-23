@@ -1,23 +1,39 @@
 # Period Schedule Editing Foundation
 
-Status: **IMPLEMENTED — AUTOMATED VERIFIED / USER NATIVE SMOKE PASSED (limited scope recorded below)**.
+The original seven-row editor received limited native review in September.
+Native checks have not been performed for [ADR 0040](adr/0040-variable-period-count.md).
 Date: 2026-09-10. Authority: user's milestone request and explicit chronological
 ordering confirmation; [ADR 0009](adr/0009-editable-base-period-schedule.md).
 
 ## Implemented behavior
 
-The right-click menu opens `일과 › 일과 시간 편집...` ([ADR 0033](adr/0033-unified-widget-context-menu.md)). Seven read-only period numbers
+The right-click menu opens `일과 › 일과 시간 편집...` ([ADR 0033](adr/0033-unified-widget-context-menu.md)). The read-only period numbers
 have separate start/end text inputs in exact 24-hour HH:mm. Draft can be empty or
 invalid. No runtime mutation occurs during editing. Apply parses/validates the entire
 candidate; the first invalid field or adjacent period pair gets a Korean explanation
 and the dialog stays open. Correction and repeated Apply are possible.
 
-A valid base schedule has exactly ordered 1..7, Start < End and previous End <= next
+The semester starts with seven periods. 교시 추가 appends one row up to ten.
+It suggests a 50-minute class after a ten-minute break. Both fields start blank
+if the previous end is invalid or the new end would reach or pass midnight.
+마지막 교시 삭제 removes only the final row, down to seven.
+
+The draft immediately warns when applying would hide filled base, direct or
+supplementary cells or dated lessons. For a reduction to seven it says
+`8교시 이후에 적어 둔 수업이 숨겨집니다. 교시를 다시 늘리면 돌아옵니다.`
+The number follows the first hidden row. This notice allows Apply.
+Increasing the count reveals saved classes with the newly entered times.
+
+A valid base schedule has 7–10 ordered rows from one, Start < End and previous End <= next
 Start. Touching/gaps allowed; overlap/reversed time order rejected, no sort or renumber.
 Core's general unordered resolver behavior is preserved. Runtime replaces one complete
 immutable reference. An explicit application callback immediately refreshes shared
 status/countdown/date/time/highlight. Cancel/X/Escape discard. Apply closes on success.
-No persistence: restart uses defaults. No timetable cell content or geometry mutation.
+The whole profile is saved before publication. Failed saves retain the draft and
+previous values. A successful count change also updates table rows and window
+minimum height. See [Continuity](CONTINUITY.md) for the current verification scope.
+
+The remaining sections record the original milestone.
 
 ## Self-audit
 

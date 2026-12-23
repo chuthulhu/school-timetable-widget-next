@@ -33,5 +33,15 @@ internal static class ImportFixtures
     }
 
     public static string SchoolText(int teachers = 2) => new ClipboardTable(School(teachers: teachers)).ToTsv();
+    public static ClipboardTable SchoolDays(params int[] lengths)
+    {
+        var numbers = lengths.SelectMany(n => Enumerable.Range(1, n).Select(p => p.ToString(CultureInfo.InvariantCulture))).ToArray();
+        return new([numbers, numbers.Select((_, i) => $"교과 {i}"), numbers.Select((_, i) => $"반 {i}")]);
+    }
+
+    public static string[][] Canonical(int count) => new[] { CanonicalTimetableImporter.Headers.ToArray() }
+        .Concat(Enumerable.Range(1, count).Select(p => new[] { p.ToString(CultureInfo.InvariantCulture) }
+            .Concat(Enumerable.Repeat("", 10)).ToArray())).ToArray();
+
     public static string[][] Canonical() => ClipboardTable.Parse(CanonicalTimetableImporter.CreateTemplate()).Rows.Select(row => row.ToArray()).ToArray();
 }

@@ -159,13 +159,13 @@ public partial class WeeklyTimetableView : UserControl
     }
     private void CopyTemplate_CanExecute(object sender, CanExecuteRoutedEventArgs e)
     {
-        e.CanExecute = IsEnabled;
+        e.CanExecute = IsEnabled && DataContext is WeeklyTimetableViewModel;
         e.Handled = true;
     }
     private void CopyTemplate_Executed(object sender, ExecutedRoutedEventArgs e)
     {
         e.Handled = true;
-        var message = ImportActions.CopyTemplate();
+        var message = ImportActions.CopyTemplate(((WeeklyTimetableViewModel)DataContext).VisiblePeriodCount);
         if (Window.GetWindow(this) is { IsVisible: true } owner)
             MessageBox.Show(owner, message, "표준 양식 복사", MessageBoxButton.OK, MessageBoxImage.Information);
     }

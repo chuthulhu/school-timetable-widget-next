@@ -1,3 +1,4 @@
+using SchoolTimetableWidget.Core.Features.Periods;
 using SchoolTimetableWidget.Core.Features.SchoolDays;
 
 namespace SchoolTimetableWidget.Desktop.Features.Vacations;
@@ -5,17 +6,22 @@ namespace SchoolTimetableWidget.Desktop.Features.Vacations;
 /// <summary>The active semester's immutable list is also the baseline for a whole-list edit.</summary>
 public sealed class RuntimeVacations
 {
+    private static readonly PeriodSchedule DefaultSchedule = new(DefaultPeriodSchedule.Periods);
     private readonly Func<IReadOnlyCollection<VacationPeriod>, string?>? _persist;
     private readonly Action? _refresh;
+    private readonly Func<PeriodSchedule>? _getBaseSchedule;
 
     public RuntimeVacations(IEnumerable<VacationPeriod>? initial = null,
-        Func<IReadOnlyCollection<VacationPeriod>, string?>? persist = null, Action? refresh = null)
+        Func<IReadOnlyCollection<VacationPeriod>, string?>? persist = null, Action? refresh = null,
+        Func<PeriodSchedule>? getBaseSchedule = null)
     {
         Items = (initial ?? []).ToList().AsReadOnly();
         _persist = persist;
         _refresh = refresh;
+        _getBaseSchedule = getBaseSchedule;
     }
 
+    internal PeriodSchedule BaseSchedule => _getBaseSchedule?.Invoke() ?? DefaultSchedule;
     public IReadOnlyList<VacationPeriod> Items { get; private set; }
     public Func<Guid>? GetSemesterId { get; set; }
     public string? CommitError { get; private set; }

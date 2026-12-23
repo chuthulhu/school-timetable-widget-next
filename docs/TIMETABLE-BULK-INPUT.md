@@ -1,9 +1,8 @@
 # Bulk Timetable Input
 
-Date: 2026-09-10
-Status: **COMPLETE — AUTOMATED VERIFIED / USER NATIVE UX APPROVED (limited scope below)**
-Authority: explicit two-stage user request, [ADR 0007](adr/0007-bulk-timetable-input.md).
-This record distinguishes implementation/STA tests from native user evidence. Preparation and pending entries below are chronological history; the final acceptance section supersedes their status.
+Updated 2026-12-23 under [ADR 0040](adr/0040-variable-period-count.md), extending
+[ADR 0007](adr/0007-bulk-timetable-input.md). See [Continuity](CONTINUITY.md)
+for automated checks. Native acceptance below covers the original milestone only.
 
 ## Stage 0 publication
 
@@ -33,14 +32,17 @@ Plain Unicode TSV is supported; HTML-only clipboard data and file parsing are no
 ## School Timetable Import
 
 Search every row/column for five contiguous day groups of literal header numbers, each
-counting 1, 2, … up to at most 7 and restarting at 1. The usual header is 1–7 repeated
-five times (35 columns). A shorter day, such as Wednesday ending at period 6, imports its
-missing periods as empty slots, and the evidence names it (ADR 0007 amendment,
-2026-11-02). A sixth group, an eighth period, fewer than five groups or a broken sequence
-rejects. No absolute source-column index. A unique signature is required;
+counting from 1 to at most 10 and restarting at 1. The source count K is the
+greater of seven and the longest day. Fill missing periods through K with blanks,
+even when all five days end before period seven. The evidence names each short day and its
+last period. For example, with widths 7, 8, 6, 8, 7 the source replaces Wednesday's
+seventh and eighth periods with blanks in an eight-period semester.
+Reject fewer than five groups or a broken sequence. Immediately after Friday,
+reject only `1` (a sixth day) or `11` following period 10. Other numbers outside
+the run may be metadata. No absolute source-column index. A unique signature is required;
 multiple signatures reject rather than selecting the first. The immediately
-preceding weekday header is validated if recognizable: Monday–Friday, each
-seven columns, either merged-cell blanks or repeated weekday labels.
+preceding weekday header, when recognizable, must match Monday–Friday at
+the detected widths, with merged-cell blanks or repeated weekday labels.
 Conflicting/partial weekday evidence rejects. Missing weekday evidence produces
 a visible confirmation notice, never an automatic rejection or silent acceptance.
 
@@ -61,49 +63,55 @@ spreadsheet detector. Unsupported single-row teachers, extra footer/body rows,
 or repeated-name continuation formats should use the canonical fallback.
 
 School candidates are never automatically selected, including a single candidate.
-Users select one, inspect the 35-slot preview, confirm weekday and subject/class
+Users select one, inspect the resulting base week, confirm weekday and subject/class
 mapping, then Apply. Changing candidates resets confirmation. Labels include
 source row numbers; evidence includes the exact source column span. Multiple
 teachers are candidates for the current active week, not new profiles/tabs.
 
 ## Canonical Template Import / Copy
 
-Exact 8×11 shape: header 교시 followed by 월-교과/월-반 through 금-교과/금-반;
-data row labels must be the literal ordered 1–7. Header or period whitespace,
+Import requires 11 columns and K+1 rows, with K from 7 through 10.
+The header is 교시 followed by 월-교과/월-반 through 금-교과/금-반.
+Data row labels must be the literal ordered 1–K. Header or period whitespace,
 missing/reordered/duplicate periods and extra structure reject. Recognition does
-not reuse School heuristics. Result is one immutable, deterministically ordered
-35-cell week. Content, including empty/whitespace-only/Unicode/newlines, is exact.
+not reuse School heuristics. Content, including empty/whitespace-only/Unicode/newlines, is exact.
 
 Context-menu 표준 양식 복사 writes a blank canonical TSV only on explicit user
-command and reports success/failure. Paste into spreadsheet A1, fill it, copy all
-8×11, then choose 표준 양식 가져오기. No .xlsx export or external service involved.
+command. A semester showing N periods produces N+1 rows by 11 columns. The
+success message gives the dimensions. Paste into spreadsheet A1, fill it, copy
+the complete rectangle and choose 표준 양식 가져오기.
 
 ## Common Preview and Atomic Apply
 
-TimetableImportCandidate holds an immutable WeeklyTimetable plus display-only
-label/evidence. Canonical domain fields remain SubjectText/ClassText and slot
-identity remains SchoolDay/PeriodNumber, ordered period first, Monday–Friday.
+TimetableImportCandidate holds an immutable WeeklyTimetable, source count K and
+display-only label/evidence. K includes trailing blank rows and School blanks
+through period seven. It excludes in-memory padding beyond the source count.
+The dialog names the semester and the replacement range 1–min(K,N).
+Preview shows the N visible rows after replacement. Hidden rows above N always survive.
+
+| Source | What Apply does |
+| --- | --- |
+| K < N | Replace 1–K. Show `원본은 1~{K}교시입니다. {K+1}교시부터는 현재 시간표를 유지합니다.` |
+| K = N | Replace all visible rows, including blanks. |
+| K > N | Replace 1–N. If any omitted subject or class contains text, show `현재 학기는 {N}교시여서 {N+1}교시부터는 적용되지 않습니다. 먼저 일과 시간 편집에서 교시를 추가해 주세요.` |
 
 TimetableImportSession owns candidates, selection, independent preview and a
 captured target callback. It has terminal Apply/Cancel commands. Read/parse/
 selection/confirmation cannot mutate the active model. Failed re-read clears old
 candidates and preview, disabling stale Apply. Errors remain visible in the dialog.
-The dialog shows explicit mode, selected source, weekday/period headers, 35 pairs,
-and whole-week replacement/in-memory lifetime. Separate TextBlocks preserve field
-boundaries; long content scrolls. It has no cell editor or paste interception.
+Changing the candidate refreshes the notice. Separate TextBlocks preserve field
+boundaries and long content scrolls. The preview has no cell editor or paste interception.
 
-TryReplaceTimetable first verifies the captured baseline and no active cell edit,
-prepares every value/display and change flag, then swaps the accepted week and
-updates all stable cell VMs before the first notification. Reentrant commit during
-publication is blocked. Invalid/stale target fails before mutation. All operations
-are synchronous on the owning UI dispatcher; no timer is introduced. Arbitrary
-throwing event subscribers are outside the transaction callback contract; even at
-notification time all 35 accepted values and projections have already changed.
+Apply uses the exact immutable week prepared for preview. It checks the captured
+semester ID, visible count, base week and absence of a cell edit. A failed save
+keeps the preview open for retry. Success saves the active semester before
+publishing the week and its projections. Date overrides and vacations survive.
+Reentrant commit during publication is blocked.
 
 Cancel, X and Escape discard the import session; Apply closes only on success.
 The ordinary double-click/F2 editor continues to target canonical pairs after bulk
-Apply. Current highlight retains its stable cell VM/day-period identity and uses
-the unchanged shared Application Clock/CurrentStatusRefreshLoop. Content may change
+Apply. The shared Application Clock/CurrentStatusRefreshLoop updates status and
+highlight immediately when a change affects today's active periods. Content may change
 measurement; highlight transitions themselves remain background-only.
 
 ## Actual WPF entry

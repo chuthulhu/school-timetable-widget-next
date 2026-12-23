@@ -15,7 +15,7 @@ public class ProfileStorageTests
     internal static ProfileSnapshot Sample(bool lunch = true)
     {
         string[] texts = ["", "물리", " 😀 e\u0301 漢字", "\r\n줄\n바꿈\r", " leading", "trailing ", " \t "];
-        var week = new WeeklyTimetable(WeeklyTimetable.Empty().Cells.Select((c, i) =>
+        var week = new WeeklyTimetable(WeeklyTimetable.Empty().Cells.Take(35).Select((c, i) =>
             new TimetableCell(c.Day, c.PeriodNumber, new(texts[i % texts.Length], texts[(i + 1) % texts.Length]))));
         var schedule = new PeriodSchedule(DefaultPeriodSchedule.Periods.Select(p =>
             new PeriodDefinition(p.PeriodNumber, p.Start.Add(TimeSpan.FromTicks(123)), p.End.Add(TimeSpan.FromTicks(456)))));

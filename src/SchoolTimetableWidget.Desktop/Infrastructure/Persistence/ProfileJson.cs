@@ -47,7 +47,7 @@ public static class ProfileJson
             var p = number == 5
                 ? Upgrade(JsonSerializer.Deserialize<DocumentV5>(bytes, Options) ?? throw new JsonException("Null document."))
                 : JsonSerializer.Deserialize<DocumentV6>(bytes, Options)?.Profile ?? throw new JsonException("Null document.");
-            return new(p.SemesterSets.Select(e => e is null ? throw new JsonException("Null semester.") : e.ToDomain()),
+            return new(p.SemesterSets.Select(e => e is null ? throw new JsonException("Null semester.") : e.ToDomain(number == 5)),
                 ParseId(p.ActiveSemesterId), p.Presentation.ShowLunchBetweenPeriods4And5, p.Display.ToValue(),
                 new UserDisplayPresetLibrary(p.DisplayPresets.Select(e => e is null ? throw new JsonException("Null preset.") : e.ToValue())));
         }
@@ -59,8 +59,8 @@ public static class ProfileJson
             _ => JsonSerializer.Deserialize<Document>(bytes, Options) ?? throw new JsonException("Null document.")
         };
         var profile = document.Profile;
-        var semester = new SemesterSet(ProfileSnapshot.DefaultSemesterId, "기본 학기", ReadWeek(profile.Timetable),
-            Period.ToDomain(profile.PeriodSchedule), UpgradeOverrides(profile.DateOverrides).Select(e => e.ToDomain()));
+        var semester = new SemesterSet(ProfileSnapshot.DefaultSemesterId, "기본 학기", ReadWeek(profile.Timetable, true),
+            Period.ToDomain(profile.PeriodSchedule, true), UpgradeOverrides(profile.DateOverrides).Select(e => e.ToDomain(true)));
         return new([semester], semester.SemesterId, profile.Presentation.ShowLunchBetweenPeriods4And5, profile.Display.ToValue(),
             new UserDisplayPresetLibrary(profile.DisplayPresets.Select(p => p is null
                 ? throw new JsonException("Null user preset.") : p.ToValue())));
@@ -81,8 +81,16 @@ public static class ProfileJson
         }
     }
 
-    private static WeeklyTimetable ReadWeek(Cell[] timetable) =>
-        new(timetable.Select(c => c is null ? throw new JsonException("Null cell.") : c.ToDomain()));
+    private static WeeklyTimetable ReadWeek(Cell[] timetable, bool legacy = false)
+    {
+        if (legacy && timetable.Length != 35)
+            throw new JsonException("Legacy timetable requires 35 cells.");
+        return new(timetable.Select(c => c is null ? throw new JsonException("Null cell.") : c.ToDomain()));
+    }
+
+    private static Cell[] WriteWeek(WeeklyTimetable timetable, int visibleCount) => timetable.Cells
+        .Take(Math.Max(visibleCount, timetable.LastFilledPeriod) * WeeklyTimetable.DayCount)
+        .Select(Cell.From).ToArray();
 
     private sealed record DocumentV6(int SchemaVersion, ProfileV6 Profile);
     private sealed record ProfileV6(SemesterV6[] SemesterSets, string ActiveSemesterId,
@@ -91,21 +99,25 @@ public static class ProfileJson
         OverrideV6[] DateOverrides, VacationDto[] Vacations)
     {
         public static SemesterV6 From(SemesterSet value) => new(value.SemesterId.ToString("D"), value.DisplayName,
-            value.Timetable.Cells.Select(Cell.From).ToArray(), Period.From(value.Schedule),
-            value.Overrides.Select(OverrideV6.From).ToArray(), value.Vacations.Select(VacationDto.From).ToArray());
-        public SemesterSet ToDomain() => new(ParseId(SemesterId), DisplayName, ReadWeek(Timetable), Period.ToDomain(PeriodSchedule),
-            DateOverrides.Select(e => e is null ? throw new JsonException("Null override.") : e.ToDomain()),
+            WriteWeek(value.Timetable, value.Schedule.PeriodCount), Period.From(value.Schedule),
+            value.Overrides.Select(e => OverrideV6.From(e, value.Schedule.PeriodCount)).ToArray(),
+            value.Vacations.Select(v => VacationDto.From(v, value.Schedule.PeriodCount)).ToArray());
+        public SemesterSet ToDomain(bool legacy) => new(ParseId(SemesterId), DisplayName,
+            ReadWeek(Timetable, legacy), Period.ToDomain(PeriodSchedule, legacy),
+            DateOverrides.Select(e => e is null ? throw new JsonException("Null override.") : e.ToDomain(legacy)),
             Vacations.Select(v => v is null ? throw new JsonException("Null vacation.") : v.ToDomain()));
     }
-    private sealed record VacationDto(string VacationId, string Name, DateOnly StartDate, DateOnly EndDate,
+    private sealed record VacationDto(string VacationId, string Name, DateOnly StartDate, DateOnly EndDate, Period[]? PeriodSchedule,
         Cell[]? Timetable, LessonDto[] Lessons)
     {
-        public static VacationDto From(VacationPeriod value) => new(value.VacationId.ToString("D"), value.Name,
-            value.Start, value.End, value.Supplementary?.Cells.Select(Cell.From).ToArray(),
+        public static VacationDto From(VacationPeriod value, int visibleCount) => new(value.VacationId.ToString("D"), value.Name,
+            value.Start, value.End, value.Schedule is null ? null : Period.From(value.Schedule),
+            value.Supplementary is null ? null : WriteWeek(value.Supplementary, visibleCount),
             value.Lessons.Select(LessonDto.From).ToArray());
         public VacationPeriod ToDomain() => new(ParseId(VacationId), Name, StartDate, EndDate,
             Timetable is null ? null : ReadWeek(Timetable),
-            Lessons.Select(row => row is null ? throw new JsonException("Null lesson.") : row.ToDomain()));
+            Lessons.Select(row => row is null ? throw new JsonException("Null lesson.") : row.ToDomain()),
+            PeriodSchedule is null ? null : Period.ToDomain(PeriodSchedule));
     }
     private sealed record LessonDto(DateOnly Date, int PeriodNumber, string SubjectText, string ClassText)
     {
@@ -115,23 +127,24 @@ public static class ProfileJson
     }
     private sealed record OverrideV6(string Date, Cell[]? Timetable, Period[]? PeriodSchedule, string? TimetableSourceDay)
     {
-        public static OverrideV6 From(DateSpecificOverride value) => new(value.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            value.Timetable?.Values.Select((v, i) => new Cell(value.Day.ToString(), i + 1, v.SubjectText, v.ClassText)).ToArray(),
+        public static OverrideV6 From(DateSpecificOverride value, int visibleCount) => new(value.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            value.Timetable?.Values.Take(Math.Max(visibleCount, value.Timetable.LastFilledPeriod))
+                .Select((v, i) => new Cell(value.Day.ToString(), i + 1, v.SubjectText, v.ClassText)).ToArray(),
             value.Schedule is null ? null : Period.From(value.Schedule), value.TimetableSourceDay?.ToString());
-        public DateSpecificOverride ToDomain()
+        public DateSpecificOverride ToDomain(bool legacy)
         {
             var date = DateOnly.ParseExact(Date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
             DayTimetable? day = null;
             if (Timetable is { } cells)
             {
-                if (cells.Length != WeeklyTimetable.PeriodCount || cells.Any(c => c is null)) throw new JsonException("Incomplete date timetable.");
+                if (legacy && cells.Length != 7) throw new JsonException("Legacy date timetable requires 7 cells.");
                 var expectedDay = (SchoolDay)((int)date.DayOfWeek - 1);
-                var domain = cells.Select(c => c.ToDomain()).ToArray();
+                var domain = cells.Select(c => c is null ? throw new JsonException("Null cell.") : c.ToDomain()).ToArray();
                 if (domain.Where((c, i) => c.Day != expectedDay || c.PeriodNumber != i + 1).Any())
                     throw new JsonException("Date timetable identity mismatch.");
                 day = new(domain.Select(c => c.Value));
             }
-            return new(date, day, PeriodSchedule is null ? null : Period.ToDomain(PeriodSchedule),
+            return new(date, day, PeriodSchedule is null ? null : Period.ToDomain(PeriodSchedule, legacy),
                 TimetableSourceDay is null ? null : ParseName<SchoolDay>(TimetableSourceDay));
         }
     }
@@ -332,8 +345,9 @@ public static class ProfileJson
         private const string TimeFormat = "HH:mm:ss.fffffff";
         public static Period[] From(PeriodSchedule schedule) => schedule.Periods.Select(p => new Period(p.PeriodNumber,
             p.Start.ToString(TimeFormat, CultureInfo.InvariantCulture), p.End.ToString(TimeFormat, CultureInfo.InvariantCulture))).ToArray();
-        public static PeriodSchedule ToDomain(Period[] periods)
+        public static PeriodSchedule ToDomain(Period[] periods, bool legacy = false)
         {
+            if (legacy && periods.Length != 7) throw new JsonException("Legacy schedule requires 7 periods.");
             if (periods.Any(p => p is null)) throw new JsonException("Null period.");
             return new(periods.Select(p => new PeriodDefinition(p.PeriodNumber,
                 TimeOnly.ParseExact(p.Start, TimeFormat, CultureInfo.InvariantCulture), TimeOnly.ParseExact(p.End, TimeFormat, CultureInfo.InvariantCulture))));

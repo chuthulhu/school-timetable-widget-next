@@ -8,7 +8,7 @@ GitHub Releases 기반 자동 업데이트([ADR 0032](docs/adr/0032-automatic-up
 
 ## 현재 기능
 
-- 월–금 × 7교시 독립 35셀의 교과/반 편집, School/Canonical 일괄 가져오기와 미리보기.
+- 월~금 학기별 7~10교시 교과·반 편집, 학교 시간표와 표준 양식 가져오기, 적용 결과 미리보기.
 - 일과 시간 편집, 날짜별 시간표/일과 예외, 선택적 점심 표시, 주간 탐색.
 - 공통 Application Clock의 현재 시각·날짜·수업 상태·countdown·현재 셀 강조.
   PC local fallback으로 즉시 시작하고 KRISS NTP 동기화 성공 후 KST를 사용합니다.
@@ -25,7 +25,7 @@ GitHub Releases 기반 자동 업데이트([ADR 0032](docs/adr/0032-automatic-up
 Teacher Profiles / Groups는 [foundation 문서](docs/TEACHER-PROFILE-GROUP-FOUNDATION.md)만 확정했으며
 구현은 **DEFERRED**입니다. 현재 제품은 implicit single-teacher로 동작합니다.
 
-기존 시간표/교시 JSON 변환, `.stwshare` 선택 공유와 일괄 저장은
+기존 시간표/교시 JSON 변환, `.stwshare` 선택 공유(v1·v2 읽기, v2 쓰기)와 일괄 저장은
 [데이터 처리 기반](docs/DATA-INTERCHANGE.md)을 구현했습니다.
 **사용자용 메뉴·미리보기·파일 대화상자는 아직 연결하지 않았습니다.**
 

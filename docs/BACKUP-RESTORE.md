@@ -6,7 +6,8 @@ Authority: Full Profile Backup / Restore, Recovery Required, and Degraded-Origin
 Policy approvals. [ADR 0018](adr/0018-profile-backup-recovery-required.md).
 Start: main, HEAD/origin/main `10c3413de5a0676d8d059abc9e1c6e85e78a52da`, clean.
 The start SHA and dated verification below are historical; implementation landed in acf911c.
-The current format follows [ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md).
+The current format follows [ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md)
+and [ADR 0040](adr/0040-variable-period-count.md).
 
 ## User and file contract
 
@@ -14,9 +15,12 @@ The current format follows [ADR 0039](adr/0039-vacation-periods-and-weekday-subs
 and `.stwpreset` version 1. Preset files share one display design; full backups preserve the
 current committed profile. Export never Applies Drafts or saves profile.json.
 
-Included: every ordered semester and the active ID; each semester has 35 SubjectText/ClassText
-cells, seven periods, date overrides including weekday links, and every vacation with its
-name, ID, inclusive dates, optional supplementary week and dated lessons. Global lunch, display and user presets
+The backup includes every ordered semester and the active ID. Each semester has
+7–10 periods, a base week, date overrides including weekday links, and vacations
+with names, IDs, inclusive dates, optional times, supplementary weeks and dated lessons.
+Hidden rows and lessons survive backup, restore and recovery. The preview lists
+visible cells and periods by semester when lengths differ. Restore and recovery
+refresh row counts, window minimum, status and highlight together. Global lunch, display and user presets
 with stable IDs/names/settings are included.
 Font selection contains source, family and stable identity only. Missing System/Online fonts
 retain identity, show fallback and can be explicitly downloaded later. Restore never downloads.

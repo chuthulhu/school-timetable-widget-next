@@ -17,6 +17,12 @@ public sealed class PeriodDraftRow : ObservableObject
         _endText = period.End.ToString("HH:mm", CultureInfo.InvariantCulture);
     }
 
+    internal PeriodDraftRow(int periodNumber)
+    {
+        PeriodNumber = periodNumber;
+        _startText = _endText = string.Empty;
+    }
+
     public int PeriodNumber { get; }
     public string StartText { get => _startText; set => SetProperty(ref _startText, value); }
     public string EndText { get => _endText; set => SetProperty(ref _endText, value); }

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using SchoolTimetableWidget.Core.Features.Periods;
 using SchoolTimetableWidget.Desktop.Features.DisplaySettings;
 using SchoolTimetableWidget.Desktop.Infrastructure.Windows;
 
@@ -151,7 +152,8 @@ public partial class CurrentStatusHeaderView : UserControl
             if (element is TextBlock block) block.TextAlignment = alignment;
             else CurrentTimeTextBlock.TextAlignment = alignment;
             if (isStatus)
-                StatusTextBlock.Width = stretch ? double.NaN : Reserve(StatusTextBlock, "점심시간 · 7교시까지 23시간 59분");
+                StatusTextBlock.Width = stretch ? double.NaN :
+                    Reserve(StatusTextBlock, $"점심시간 · {PeriodSchedule.MaxPeriods}교시까지 23시간 59분");
             if (shown) width += gap + ElementWidth(slots[i].Element, stretch);
         }
         return width;

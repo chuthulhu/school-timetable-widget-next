@@ -2,14 +2,95 @@ using System.Text;
 using SchoolTimetableWidget.Core.Features.DataInterchange;
 using SchoolTimetableWidget.Core.Features.Semesters;
 using SchoolTimetableWidget.Core.Features.Timetable;
+using SchoolTimetableWidget.Core.Features.TimetableImport;
+using SchoolTimetableWidget.Desktop.Features.CurrentStatus;
 using SchoolTimetableWidget.Desktop.Features.Persistence;
+using SchoolTimetableWidget.Desktop.Features.TimetableImport;
 using SchoolTimetableWidget.Desktop.Infrastructure.Persistence;
 using SchoolTimetableWidget.Tests.DataInterchange;
+using SchoolTimetableWidget.Tests.DateOverrides;
+using SchoolTimetableWidget.Tests.Time;
+using SchoolTimetableWidget.Tests.Timetable;
+using SchoolTimetableWidget.Tests.TimetableImport;
 
 namespace SchoolTimetableWidget.Tests.Persistence;
 
 public class TimetableDataImportTests
 {
+    [Fact]
+    public void ExtendedPastePublishesTodaysStatusOnlyAfterSavingThePreview() => HighlightTestDispatcher.Run(() =>
+    {
+        using var temp = new TempProfile();
+        var fail = true;
+        using var store = new JsonProfileStore(temp.Directory, stage =>
+        {
+            if (fail && stage == ProfileWriteStage.BeforeRename) throw new IOException("저장 실패");
+        });
+        var week = WeeklyTimetable.Empty().WithCellValue(SchoolDay.Tuesday, 9, new("유지", ""))
+            .WithCellValue(SchoolDay.Monday, 10, new("", "숨김"));
+        var session = new ProfileSession(store, new(week, SchoolDays.VariablePeriodTests.Schedule(9), [], false));
+        var clock = new FakeApplicationClock(DayFixtures.Time(hour: 17));
+        var header = new CurrentStatusHeaderViewModel();
+        CurrentStatusRefreshLoop? loop = null;
+        var runtime = new ProfileRuntime(session, () => loop!.RefreshNow(), _ => { });
+        using var refresh = loop = new(clock, runtime.Resolve, header, runtime.Timetable, () => false);
+        refresh.RefreshNow();
+        var draft = new TimetableImportActions(new ImportTransactionTests.MemoryClipboard())
+            .CreateSession(runtime.Timetable, TimetableImportMode.Canonical);
+        var rows = ImportFixtures.Canonical(8);
+        rows[8][2] = "3반";
+        draft.LoadText(new ClipboardTable(rows).ToTsv());
+        var preview = draft.Preview!.CommittedTimetable;
+        Assert.False(draft.TryApply());
+        Assert.Contains("저장", draft.ErrorText);
+        Assert.Same(week, session.Current.Timetable);
+        Assert.Same(week, runtime.Timetable.CommittedTimetable);
+        Assert.Same(preview, draft.Preview.CommittedTimetable);
+        Assert.Equal("오늘 수업 종료", header.StatusText);
+        Assert.DoesNotContain(runtime.Timetable.Cells, cell => cell.IsCurrent);
+
+        fail = false;
+        Assert.True(draft.TryApply());
+        Assert.Same(preview, session.Current.Timetable);
+        Assert.Equal(ProfileJson.Serialize(session.Current), File.ReadAllBytes(temp.File));
+        Assert.Equal("유지", preview[SchoolDay.Tuesday, 9].Value.SubjectText);
+        Assert.Equal("숨김", preview[SchoolDay.Monday, 10].Value.ClassText);
+        Assert.Equal("8교시 · 종료까지 40분", header.StatusText);
+        Assert.Equal("3반", Assert.Single(runtime.Timetable.Cells, cell => cell.IsCurrent).Value.ClassText);
+    });
+
+    [Fact]
+    public void SharedTimesResizeTheWeekAndRetainHiddenLessonsAcrossRestart()
+    {
+        using var temp = new TempProfile();
+        var week = TimetableSharingTests.Week().WithCellValue(SchoolDay.Monday, 9, new("보충", ""));
+        var longer = SchoolDays.VariablePeriodTests.Schedule(9);
+        using (var store = new JsonProfileStore(temp.Directory))
+        {
+            var session = new ProfileSession(store, new(week, longer, [], false));
+            var runtime = new ProfileRuntime(session, () => { }, _ => { });
+            var draft = new TimetableImportActions(new ImportTransactionTests.MemoryClipboard())
+                .CreateSession(runtime.Timetable, TimetableImportMode.Canonical);
+            draft.LoadText(CanonicalTimetableImporter.CreateTemplate());
+            Assert.Null(runtime.ImportData(new(null, TimetableSharingTests.Schedule()), session.Current, false, true));
+            Assert.Equal(7, runtime.Timetable.VisiblePeriodCount);
+            Assert.Equal(35, runtime.Timetable.Cells.Count);
+            Assert.False(draft.TryApply());
+            Assert.Contains("변경", draft.ErrorText);
+            Assert.Same(week, session.Current.Timetable);
+        }
+        using var restarted = new JsonProfileStore(temp.Directory);
+        var reopened = new ProfileSession(restarted);
+        Assert.Equal(ProfileLoadState.Loaded, reopened.LoadResult.State);
+        var saved = reopened.Current;
+        Assert.Equal(7, saved.Schedule.PeriodCount);
+        Assert.Equal("보충", saved.Timetable[SchoolDay.Monday, 9].Value.SubjectText);
+        var restored = new ProfileRuntime(reopened, () => { }, _ => { });
+        Assert.Null(restored.ImportData(new(null, longer), reopened.Current, false, true));
+        Assert.Equal(9, restored.Timetable.VisiblePeriodCount);
+        Assert.Equal("보충", restored.Timetable.Cells[40].Value.SubjectText);
+    }
+
     [Theory]
     [InlineData(true, false)] [InlineData(false, true)] [InlineData(true, true)]
     public void OneDurableCommitPublishesAllSelectedComponentsBeforeNotification(bool timetable, bool schedule)

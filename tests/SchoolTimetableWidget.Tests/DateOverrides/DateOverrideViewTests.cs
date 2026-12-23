@@ -18,6 +18,54 @@ namespace SchoolTimetableWidget.Tests.DateOverrides;
 // Unshown STA objects/events/bindings; no keyboard, IME, focus, pixels or native-X claim.
 public class DateOverrideViewTests
 {
+    [Theory]
+    [InlineData(7, Visibility.Collapsed)]
+    [InlineData(8, Visibility.Visible)]
+    [InlineData(10, Visibility.Visible)]
+    public void MissingTimeNoteFollowsVisibleRows(int visible, Visibility expected) => HighlightTestDispatcher.Run(() =>
+    {
+        var store = new RuntimeDateOverrides();
+        var schedule = SchoolDays.VariablePeriodTests.Schedule(visible);
+        var editor = new DateOverrideEditor(store, DayFixtures.Week, () => schedule, _ => { });
+        var window = new DateOverrideEditorWindow(editor, DayFixtures.Monday);
+        try
+        {
+            Click(window, "BeginButton");
+            ((CheckBox)window.FindName("ScheduleToggle")).IsChecked = true;
+            Layout((FrameworkElement)window.Content);
+            var note = Assert.Single(Descendants<TextBlock>((FrameworkElement)window.Content),
+                block => block.Text == "시각이 없는 교시는 이 날 수업으로 계산하지 않습니다.");
+            Assert.Equal(expected, note.Visibility);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public void DateScheduleExplainsFallbackAndCopiesVacationTimes() => HighlightTestDispatcher.Run(() =>
+    {
+        var date = DayFixtures.Monday;
+        var vacation = new VacationPeriod(Guid.NewGuid(), "방학", date, date, null, schedule: DayFixtures.ShortSchedule());
+        var store = new RuntimeDateOverrides();
+        var editor = new DateOverrideEditor(store, DayFixtures.Week, DayFixtures.Schedule, _ => { }, _ => vacation);
+        var window = new DateOverrideEditorWindow(editor, date);
+        try
+        {
+            Click(window, "BeginButton"); Layout((FrameworkElement)window.Content);
+            Assert.Contains(Descendants<TextBlock>((FrameworkElement)window.Content),
+                block => block.Text.Contains("체크 해제 후 적용하면 방학 일과 또는 기본 일과로 돌아갑니다."));
+            ((CheckBox)window.FindName("ScheduleToggle")).IsChecked = true;
+            Drain(window);
+            Assert.Equal("13:00", window.Session!.ScheduleDraft.Rows[4].StartText);
+            Click(window, "ApplyButton");
+            Assert.Same(vacation.Schedule, store.Get(date)!.Schedule);
+            var reopen = editor.CreateSession(date);
+            reopen.UseSchedule = false;
+            Assert.True(reopen.TryApply());
+            Assert.Null(store.Get(date));
+        }
+        finally { window.Close(); }
+    });
+
     [Fact]
     public void DateSelectionLocksTargetAndBothIndependentTogglesBindCompleteDrafts() => HighlightTestDispatcher.Run(() =>
     {

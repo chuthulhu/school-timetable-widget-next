@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using SchoolTimetableWidget.Core.Features.Periods;
 using SchoolTimetableWidget.Core.Features.Timetable;
 
 namespace SchoolTimetableWidget.Core.Features.TimetableImport;
@@ -18,10 +19,14 @@ public static class SchoolTimetableImporter
                 if (DayLengths(table, row, column) is { } lengths) signatures.Add((row, column, lengths));
         if (signatures.Count != 1)
             throw new FormatException(signatures.Count == 0
-                ? "월~금 다섯 요일의 교시 머리글(요일마다 1부터 이어지는 숫자, 최대 7교시)을 찾지 못했습니다. 머리글과 교과/반 행을 함께 복사해 주세요."
+                ? $"월~금 다섯 요일의 교시 머리글(요일마다 1부터 이어지는 숫자, 최대 {PeriodSchedule.MaxPeriods}교시)을 찾지 못했습니다. 머리글과 교과/반 행을 함께 복사해 주세요."
                 : "교시 머리글 영역이 여러 개입니다. 시간표 영역 하나만 복사하거나 표준 양식을 사용해 주세요.");
 
         var (headerRow, start, dayLengths) = signatures[0];
+        var periodCount = Math.Max(PeriodSchedule.MinPeriods, dayLengths.Max());
+        var shortDays = Enumerable.Range(0, Days.Length).Where(day => dayLengths[day] < periodCount)
+            .Select(day => $"{Days[day]} {dayLengths[day]}교시까지").ToArray();
+        var shortDayNotice = shortDays.Length == 0 ? "" : string.Join(", ", shortDays) + $" · 이후 {periodCount}교시까지는 빈 칸 · ";
         var offsets = new int[5];
         for (var day = 1; day < 5; day++) offsets[day] = offsets[day - 1] + dayLengths[day - 1];
         var width = offsets[4] + dayLengths[4];
@@ -51,48 +56,49 @@ public static class SchoolTimetableImporter
                 throw new FormatException($"행 {row + 2}에 별도 교사 정보가 있습니다. 서로 다른 교사를 교과/반으로 합칠 수 없습니다.");
             var name = nameColumns.Select(c => table[row, c]).FirstOrDefault(value => Header(value).Length > 0);
             var label = (name is null ? "" : name + " · ") + $"행 {row + 1}–{row + 2}";
-            var evidence = $"열 {start + 1}–{start + width} · 위 행=교과 / 아래 행=반 · " + ShortDayNotice(dayLengths) +
+            var evidence = $"열 {start + 1}–{start + width} · 위 행=교과 / 아래 행=반 · " + shortDayNotice +
                 (weekdayEvidence ? "월~금 머리글 확인" : "요일 머리글 없음: 월~금 순서를 확인해 주세요") +
                 (!explicitPair && !mergedIdentity ? " · 행 구분 표시 없음: 교과/반 순서를 확인해 주세요" : "");
             var subjectRow = row;
             var week = new WeeklyTimetable(
-                from period in Enumerable.Range(1, 7)
+                from period in Enumerable.Range(1, periodCount)
                 from day in Enum.GetValues<SchoolDay>()
                 let column = start + offsets[(int)day] + period - 1
                 // A period the source day does not have imports as an empty slot.
                 select new TimetableCell(day, period, period > dayLengths[(int)day] ? new("", "")
                     : new(table[subjectRow, column], table[subjectRow + 1, column])));
-            candidates.Add(new(label, evidence, week));
+            candidates.Add(new(label, evidence, week, periodCount));
         }
         return candidates.AsReadOnly();
     }
 
     /// <summary>
-    /// Five contiguous day groups starting at <paramref name="column"/>, each numbered 1, 2, … up to at most 7.
+    /// Five contiguous day groups starting at <paramref name="column"/>, each numbered from one.
     /// A group ends where the next value is not the following number; the next group must restart at 1.
     /// </summary>
     private static int[]? DayLengths(ClipboardTable table, int row, int column)
     {
+        if (Header(table[row, column]) != "1") return null;
         // Starting inside a longer run (e.g. a Saturday-inclusive header) would misalign the days.
-        if (column > 0 && Header(table[row, column - 1]) is "1" or "2" or "3" or "4" or "5" or "6" or "7") return null;
+        if (column > 0 && int.TryParse(Header(table[row, column - 1]), NumberStyles.None,
+            CultureInfo.InvariantCulture, out var previous) && previous is >= 1 and <= PeriodSchedule.MaxPeriods) return null;
         var lengths = new int[5];
         for (var day = 0; day < 5; day++)
         {
             var length = 0;
-            while (length < 7 && column < table.ColumnCount &&
+            while (length < PeriodSchedule.MaxPeriods && column < table.ColumnCount &&
                 Header(table[row, column]) == (length + 1).ToString(CultureInfo.InvariantCulture)) { length++; column++; }
             if (length == 0) return null;
             lengths[day] = length;
         }
-        // A sixth group or an 8th period continuing the run is not a Monday–Friday seven-period header.
-        return column < table.ColumnCount && Header(table[row, column]) is "1" or "8" ? null : lengths;
-    }
-
-    private static string ShortDayNotice(int[] lengths)
-    {
-        var shortDays = Enumerable.Range(0, 5).Where(day => lengths[day] < 7)
-            .Select(day => $"{Days[day]} {lengths[day]}교시까지").ToArray();
-        return shortDays.Length == 0 ? "" : string.Join(", ", shortDays) + ": 이후 교시는 빈 칸 · ";
+        // Other numbers after Friday can be metadata.
+        if (column < table.ColumnCount)
+        {
+            var next = Header(table[row, column]);
+            if (next == "1" || lengths[^1] == PeriodSchedule.MaxPeriods &&
+                next == (PeriodSchedule.MaxPeriods + 1).ToString(CultureInfo.InvariantCulture)) return null;
+        }
+        return lengths;
     }
 
     private static bool ValidateWeekdays(ClipboardTable table, int row, int start, int[] offsets, int[] lengths)

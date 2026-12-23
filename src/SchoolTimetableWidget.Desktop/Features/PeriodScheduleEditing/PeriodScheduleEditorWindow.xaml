@@ -21,7 +21,7 @@
             <TextBlock Grid.Column="1" Text="시작" />
             <TextBlock Grid.Column="2" Text="종료" />
         </Grid>
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer x:Name="PeriodScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ItemsControl x:Name="PeriodRows" ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -41,8 +41,15 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>
-        <TextBlock x:Name="ErrorMessage" Grid.Row="3" Text="{Binding ErrorText}" TextWrapping="Wrap"
-                   Foreground="DarkRed" FontSize="13" Margin="0,8,0,0" />
+        <StackPanel Grid.Row="3">
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button x:Name="AddPeriodButton" Content="교시 추가" Click="AddPeriod_Click" IsEnabled="{Binding CanAddPeriod}" Padding="8,5"/>
+                <Button x:Name="RemovePeriodButton" Content="마지막 교시 삭제" Click="RemovePeriod_Click" IsEnabled="{Binding CanRemoveLastPeriod}" Padding="8,5" Margin="8,0,0,0"/>
+            </StackPanel>
+            <TextBlock x:Name="HiddenContentNotice" Text="{Binding HiddenContentNotice}" TextWrapping="Wrap" FontSize="13" Margin="0,8,0,0"/>
+            <TextBlock x:Name="ErrorMessage" Text="{Binding ErrorText}" TextWrapping="Wrap"
+                       Foreground="DarkRed" FontSize="13" Margin="0,8,0,0" />
+        </StackPanel>
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="ApplyButton" Content="적용" MinWidth="80" Padding="12,6" Click="Apply_Click" />
             <Button x:Name="CancelButton" Content="취소" MinWidth="80" Padding="12,6" Margin="8,0,0,0"

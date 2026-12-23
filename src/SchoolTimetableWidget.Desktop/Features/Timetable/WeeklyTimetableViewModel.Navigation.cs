@@ -62,7 +62,7 @@ public sealed partial class WeeklyTimetableViewModel
         if (ViewedWeekStart is { } start) PublishWeek(start);
     }
 
-    private void PublishWeek(DateOnly start)
+    private void PublishWeek(DateOnly start, bool resized = false)
     {
         if (_publishing) throw new InvalidOperationException("Cannot navigate during publication.");
         var columns = Enumerable.Range(0, WeeklyTimetable.DayCount).Select(i =>
@@ -72,14 +72,14 @@ public sealed partial class WeeklyTimetableViewModel
             if (entry is not null && entry.Date != date)
                 throw new InvalidOperationException("Override date does not match displayed date.");
             return new TimetableDateColumn(date, WeekdayHeaders, entry, _getVacation(date),
-                Enumerable.Range(1, WeeklyTimetable.PeriodCount).Select(p => _cellsBySlot[((SchoolDay)i, p)]), _actualDate);
+                Enumerable.Range(1, VisiblePeriodCount).Select(p => _cellsBySlot[((SchoolDay)i, p)]), _actualDate);
         }).ToArray();
         var presentation = ProjectViewedWeek(CommittedTimetable, columns);
         Publish(presentation, () =>
         {
             ViewedWeekStart = start;
             Columns = Array.AsReadOnly(columns);
-        });
+        }, resized);
         UpdateVisibleHighlight();
         OnPropertyChanged(nameof(ViewedWeekStart));
         OnPropertyChanged(nameof(Columns));
@@ -97,7 +97,7 @@ public sealed partial class WeeklyTimetableViewModel
         return new WeeklyTimetable(columns.SelectMany(column =>
         {
             var week = EffectiveDayResolver.ProjectTimetable(column.Date, source, column.DateOverride, column.Vacation);
-            return Enumerable.Range(1, WeeklyTimetable.PeriodCount).Select(period => week[column.Day, period]);
+            return Enumerable.Range(1, WeeklyTimetable.MaxPeriodCount).Select(period => week[column.Day, period]);
         }));
     }
 

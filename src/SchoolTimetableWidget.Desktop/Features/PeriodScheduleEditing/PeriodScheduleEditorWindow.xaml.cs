@@ -15,6 +15,12 @@ public partial class PeriodScheduleEditorWindow : Window
     }
 
     private void Apply_Click(object sender, RoutedEventArgs e) { if (_session.TryApply()) Close(); }
+    private void AddPeriod_Click(object sender, RoutedEventArgs e)
+    {
+        _session.AddPeriod();
+        PeriodScroll.ScrollToBottom();
+    }
+    private void RemovePeriod_Click(object sender, RoutedEventArgs e) => _session.RemoveLastPeriod();
     private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
     protected override void OnClosed(EventArgs e) { _session.Cancel(); base.OnClosed(e); }
 }

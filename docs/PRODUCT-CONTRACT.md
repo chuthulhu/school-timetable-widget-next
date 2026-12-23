@@ -19,6 +19,7 @@ by this documentation consolidation.
 2026-09-09 사용자가 A8 Current Status Header Presentation Text를 추가 승인했다.
 2026-09-09 사용자가 A9 Current Status Header Refresh Lifecycle을 추가 승인했다.
 2026-12-23 사용자가 [방학 기간과 요일 대체](adr/0039-vacation-periods-and-weekday-substitution.md)를 승인했다.
+2026-12-23 사용자가 [학기별 교시 수와 방학 일과](adr/0040-variable-period-count.md)를 승인했다.
 승인된 planning handoff에서 이관했으며 제품 결정의 의미는 유지한다.
 DEFERRED 구현 상세는 남아 있으며 모든 설계 완료, release-ready 또는 모든 상세의
 implementation-ready를 뜻하지 않는다.
@@ -64,7 +65,7 @@ Windows 바탕화면에서 주간 시간표와 현재 수업을 빠르게 확인
 | 범위 | Status | 의미 |
 | --- | --- | --- |
 | QR 생성, QR image import, camera scan | OUT OF SCOPE — A3 APPROVED | 현재 제품에서 제외; 모바일 앱/동기화 workflow가 실제 범위에 들어올 때만 재검토 |
-| 셀 병합·추정 span | OUT OF SCOPE — A2 APPROVED | 초기 제품은 독립 35셀; 향후 실제 요구 시 명시적 merge metadata를 별도 설계 |
+| 셀 병합·추정 span | OUT OF SCOPE — A2 APPROVED | 각 칸은 독립적이며 병합 요구가 생기면 명시적 merge metadata를 별도 설계 |
 | Portable 필수 배포 | OUT OF SCOPE — A1 APPROVED | 초기 출시 필수조건이 아님; 영구 금지는 아님 |
 | Legacy bugs 재현 | OUT OF SCOPE | 증거 보존과 제품 요구를 구분하는 사용자 지침; quirk를 자동 이식하지 않음 |
 | Python source vendor / architecture copy | OUT OF SCOPE | [ADR 0001](adr/0001-golden-reference-policy.md)의 Accepted 정책 |
@@ -93,8 +94,8 @@ A1–A9, P1–P10 및 연결된 MATCH/COMPATIBLE/REDESIGN의 제품 수준 계�
 | ID | Status | 확정된 제품 결정 | 확정하지 않은 상세 |
 | --- | --- | --- | --- |
 | A1 | APPROVED | 일반 사용자 단위 설치형 기본 배포, Windows 시작 시 실행 옵션, 정상 uninstall, Portable 초기 필수 아님 | installer technology와 updater library는 DEFERRED; autostart 기본 OFF는 P7 |
-| A2 | APPROVED | 월~금 × 7교시 독립 35 cells, 초기 셀 병합 없음. 반복 문자열에서 병합 의도 추론 금지. import는 문자열 보존 | 향후 병합 요구가 생기면 새 metadata 기능으로 별도 검토 |
-| A3 | APPROVED | QR 기능 제외. 공유는 PC ↔ PC 파일 기반을 기본으로 함 | timetable/time 선택 공유 상세는 P10, 파일 format은 DEFERRED |
+| A2 | APPROVED | 월~금 × 학기별 7~10교시. 각 칸은 독립적이며 반복 문자열로 병합을 추론하지 않는다. 가져올 때 문자열을 보존한다. | ADR 0040. 향후 병합 요구가 생기면 새 metadata 기능으로 별도 검토 |
+| A3 | APPROVED | QR 기능 제외. 공유는 PC ↔ PC 파일 기반을 기본으로 함 | 선택 공유는 P10, 파일 형식은 ADR 0025·0040 |
 | A4 | APPROVED | Current Status Header: 요일 헤더 위의 독립된 고정 높이 영역에 현재 시각 `HH:mm:ss`(24시간제)와 학교 시간 상태를 항상 함께 표시 | countdown 의미는 A7, 한국어 presentation text는 A8; font/layout 구현, Upcoming 보조 강조는 DEFERRED |
 | A5 | APPROVED | Application Clock / Standard Time Source: 공통 앱 시간원, KRISS 대한민국 표준시(KST) 우선, PC local time으로 즉시 시작 및 초기 동기화 불가 시 fallback, Windows system clock 변경 금지 | [ADR 0004](adr/0004-application-time-source.md), 2026-09-29 [ADR 0024](adr/0024-kriss-application-clock-sync.md)로 NTP/monotonic/last-good/retry/resume 상세 확정 |
 | A6 | APPROVED | BeforeFirstPeriod, InPeriod, Break, AfterLastPeriod, Weekend, Vacation의 6개 상태와 아래 current/next/transition 계약 | ADR 0039에서 Vacation 추가. A7 countdown 계산과 표시 문구는 별도 책임 |
@@ -115,7 +116,7 @@ A1–A9, P1–P10 및 연결된 MATCH/COMPATIBLE/REDESIGN의 제품 수준 계�
 | P7 | APPROVED | 신규 설치 autostart OFF, tray에서 명시적 활성화 | OS registration이 source of truth; migration true로 자동 등록 금지; ADR 0021 |
 | P8 | APPROVED | source 표시 → read-only parse → validation → 변환 preview/report → 사용자 선택 → 새 profile 1회 commit | 원본 불변, partial import 금지, corrupt ≠ missing, 자동 재import 금지 |
 | P9 | APPROVED | 전체 profile backup/restore 및 legacy backup importer, committed revision 하나에서 backup | 전체 검증 후 restore, 실패 시 기존 상태 유지/완전 rollback; format 상세 DEFERRED |
-| P10 | APPROVED | timetable와 period/time settings를 선택적으로 파일 공유 | PC ↔ PC 파일 방식 자체는 A3 APPROVED; QR 제외; format DEFERRED |
+| P10 | APPROVED | 시간표와 일과 시각을 선택적으로 파일 공유 | ADR 0025·0040. 공유 파일 v1·v2 읽기, v2 쓰기. 사용자용 메뉴와 대화상자는 보류 |
 
 ## MATCH Product Contracts
 
@@ -125,10 +126,10 @@ A4 Status Header, A5 Application Clock, A6 Current Status State Model, A7 Countd
 
 | ID | 영역 | 새 제품에서 유지할 사용자 의미 | Reference / 관련 결정 |
 | --- | --- | --- | --- |
-| M1 | Timetable | 월~금 × 7교시, 독립 35셀, 빈 셀 허용. canonical SubjectText/ClassText 두 plain string에 한글/Unicode, 앞뒤 공백, whitespace-only, newline 보존. Desktop은 교과 다음 반 표시; 정확히 empty인 필드는 구분 줄바꿈 생략 | Timetable spec; A2, R3. plain text는 기존 editor 의미를 유지하고 main AutoText를 변경 |
+| M1 | Timetable | 학기 일과 길이에 따라 월~금 35~50칸을 표시하고 숨긴 수업을 보존한다. 빈 칸을 허용한다. SubjectText/ClassText에 한글/Unicode, 앞뒤 공백, 공백만 있는 문자열, 줄바꿈을 보존한다. 교과 다음에 반을 표시하고 빈 문자열이면 구분 줄바꿈을 생략한다. | A2, R3, ADR 0040 |
 | M2 | Editing | Save 성공 즉시 화면에 반영하고 재시작 후 유지. Cancel/X는 미저장 편집만 폐기 | Timetable spec; R16 |
-| M3 | Period/time | 7교시 편집 및 아래 기본 profile 제공. 저장 성공 후 current-period 즉시 재계산 | Timetable spec; exact boundary는 APPROVED P4 `[start,end)` 및 A5 공통 clock 적용 |
-| M4 | Highlight | 오늘이 표시된 평일에는 현재 교시 한 칸을 강조한다. 방학 밖에서는 빈 칸도 강조하고 방학 평일에는 교과나 반이 있는 칸만 강조한다. 쉬는 시간과 주말에는 강조하지 않는다. | Timetable spec, ADR 0039, 날짜 stale 제거 R4, layout 불변 R5 |
+| M3 | Period/time | 기본 7교시, 학기마다 7~10교시 편집. 날짜별 일과, 방학 일과, 학기 일과 순으로 하나만 사용한다. 교시 수나 오늘 수업을 바꾸면 저장 성공 직후 상태와 강조를 갱신한다. | P4 `[start,end)`, A5 공통 clock, ADR 0040 |
+| M4 | Highlight | 오늘이 표시된 평일에는 시각이 있는 현재 교시 한 칸을 강조한다. 평소 1~7교시는 빈 칸도 포함한다. 8교시 이후와 방학 평일에는 교과나 반이 있어야 한다. 숨긴 교시, 쉬는 시간, 주말에는 강조하지 않는다. | ADR 0039·0040, R4, R5 |
 | M5 | Appearance | font/colors/opacity live preview, Apply 후 persistence, restart restore. header/body 및 highlight의 설정 의미 유지 | Settings spec; transaction은 P2, 크기/minimum은 P3 |
 | M6 | Window | move, resize, geometry restore, hide/show, DPI/multi-monitor의 자연스러운 크기 변화와 왕복 안정성 | Recovery status / Windows runbook; P3/P6 |
 | M7 | Data | 사용자 profile backup/restore, 파일 기반 timetable/time sharing | Data lifecycle spec; P8/P9/P10. legacy에 JSON export UI가 있었다고 주장하지 않음 |
@@ -181,7 +182,7 @@ Clock을 다시 읽거나 source/revision/offset 자체로 분기하지 않는�
 번호/구간 자체는 PeriodDefinition 생성 시 검증한다. Current Status 계산은 최소 한 교시가 필요하여
 빈 definitions를 `ArgumentException`으로 거부한다. 유효한 부분 정의(예: 2, 4교시)는 제공한
 schedule 기준으로 계산한다. 이 계산 API의 허용이 persisted profile의 유효성 승인을 뜻하지 않는다.
-Editor/import의 전체 1–7교시 존재 여부 등 완전성 정책은 별도 validation 단계다.
+일과 전체의 번호와 순서, 가져오기 형식은 별도로 검증한다.
 기존 CurrentPeriodResolver의 빈 입력 → null 계약은 유지한다.
 
 ## Countdown Display Semantics
@@ -307,14 +308,14 @@ Phase 0.7은 ViewModel + live refresh loop foundation이다. Header XAML/renderi
 ## Current Status Header
 
 **APPROVED — A4.** 월/화/수/목/금 요일 헤더 위에 시간표 grid와 독립된 고정 높이의 Status Header를 둔다.
-35-cell timetable data model에 새 셀/행을 추가하지 않는 별도 UI 영역이다.
+시간표에 새 칸이나 행을 추가하지 않는 별도 UI 영역이다.
 항상 현재 시각 `HH:mm:ss`(24시간제)와 현재 학교 시간 상태를 함께 표시한다.
 현재 시각·날짜·학교 상태·countdown은 모두 A5의 동일한 Application Clock을 사용한다.
 
 | 상태 | 현재 시각 예 | 학교 상태 예 | Current body cell |
 | --- | --- | --- | --- |
 | 평일 수업 전 | 08:42:11 | 1교시까지 17분 | 강조 없음 |
-| 수업 중 | 09:23:18 | 1교시 · 종료까지 26분 | 해당 요일의 현재 교시 한 칸을 강조한다. 방학 밖에서는 빈 칸도 포함한다. |
+| 수업 중 | 09:23:18 | 1교시 · 종료까지 26분 | 해당 요일의 현재 교시 한 칸을 강조한다. 방학 밖에서는 1~7교시의 빈 칸도 포함한다. |
 | 쉬는시간 | 09:54:07 | 쉬는시간 · 2교시까지 5분 | 강조 없음 |
 | 긴 교시간 공백 | 13:07:42 | 쉬는시간 · 5교시까지 52분 | 강조 없음 |
 | 마지막 수업 이후 | 16:58:26 | 오늘 수업 종료 | 강조 없음 |
@@ -331,7 +332,7 @@ Gap 길이로 점심시간을 추론하지 않는다. 기본값에서는 4→5�
 **APPROVED layout invariants:** 상태/시각 변경으로 Header 높이가 흔들리지 않는다.
 초 단위 갱신으로 widget 전체 geometry가 바뀌지 않고, 시각 문자열 폭 변화도 layout을 흔들지 않는다.
 가능하면 tabular numeral 특성을 활용하는 방향이며 font/layout 구현은 DEFERRED다.
-Header update는 35셀 전체 layout 재측정을 매초 요구하지 않는다.
+시계 갱신으로 매초 시간표 전체의 배치를 다시 측정하지 않는다.
 Current highlight 변경도 layout measurement를 바꾸지 않는다.
 
 **DEFERRED:** 다음 교시 Upcoming 보조 highlight는 optional UX candidate이며 필수가 아니다.
@@ -540,13 +541,22 @@ Manifest/schema/checksum, archive 여부, naming, durability/recovery 구현은 
 
 ## Sharing Scope
 
+[ADR 0040](adr/0040-variable-period-count.md)에 따라 공유 파일 v1은 7교시로만 읽고,
+v2는 7~10교시로 읽고 쓴다. 내보낼 때는 학기에 보이는 교시만 담는다. 시간표와 일과가
+함께 있으면 교시 수가 같아야 한다.
+
+일과를 선택하면 파일의 일과 전체로 학기 일과를 바꾼다. 기존 학기의 뒤쪽 시각은 붙이지 않는다.
+일과를 선택하지 않으면 기존 일과를 유지한다. 시간표를 선택하면 파일과 적용 후 학기의 교시 수 중
+작은 쪽까지만 기본 시간표를 바꾼다. 이후 수업은 그대로 저장한다. 교시 수가 줄어 가려진 수업은
+교시를 다시 늘리면 보인다.
+
 **APPROVED — A3:** PC ↔ PC 파일 기반 공유. QR 생성/이미지 import/camera scan 제외.
 **APPROVED — P10:** timetable와 period/time settings를 각각 또는 함께 내보내고 가져온다.
 파일 공유는 전체 profile backup과 구분한다. 선택하지 않은 category는 유지하고, 선택한 내용은 검증 후 함께 commit한다.
 가져올 범위, 대체/누락 보충 결과를 먼저 보여주며 취소/실패는 기존 committed state를 바꾸지 않는다.
 원시 timetable JSON은 C3에 따라 처리한다. Legacy sharing JSON envelope 지원 상세는 C7의 DEFERRED 후보이며,
 지원할 경우 raw timetable과 구분한다. P10의 선택적 파일 export/import 기능 자체는 APPROVED다.
-새 파일 format, versioning, 부분 time 항목의 정확한 대체/보충 UX는 DEFERRED다.
+사용자용 파일 선택과 적용 전 미리보기 화면은 DEFERRED다.
 
 2026-10-07 data-processing follow-up: [ADR 0025](adr/0025-data-interchange-foundation.md)
 defines `.stwshare` v1 with complete optional timetable/period components, strict UTF-8
@@ -613,7 +623,7 @@ I15–I20은 A4/A5의 새 APPROVED invariant다. 구현 acceptance 기준이며 
 | I12 | APPROVED — reference policy | Golden Reference quirk는 explicit REDESIGN review 없이 새 test expectation이 될 수 없다 |
 | I13 | APPROVED — P2 | Cancel은 persisted data를 몰래 바꾸지 않는다 |
 | I14 | APPROVED — P3 | Preview를 포함하여 actual size가 content minimum보다 작아지지 않는다 |
-| I15 | APPROVED — A4 | Header의 초/상태 변경은 높이·문자열 폭·widget geometry/layout을 흔들지 않고, 매초 35셀 전체 layout 재측정을 요구하지 않는다 |
+| I15 | APPROVED — A4 | Header의 초/상태 변경은 높이·문자열 폭·widget geometry/layout을 흔들지 않고, 매초 시간표 전체 layout 재측정을 요구하지 않는다 |
 | I16 | APPROVED — A5 | 현재 시각/current-period/break/countdown/수업 종료/weekday/date/notification scheduling은 하나의 application clock을 사용한다 |
 | I17 | APPROVED — A5 | 표준시 동기화 실패는 앱 시작과 기본 시간표 사용을 막지 않는다 |
 | I18 | APPROVED — A5 | 앱은 Windows system clock을 변경하지 않으며 시간 동기화에 관리자 권한을 요구하지 않는다 |
@@ -685,23 +695,27 @@ Bulk Input의 별도 future 요구는 ARCHITECTURE/FEATURE-MAP에 기록한다.
 
 ## Bulk Timetable Input — approved 2026-09-10
 
-The user authorized explicit School and Canonical spreadsheet text import,
-canonical template copy, candidate selection, preview and whole-week atomic
-in-memory Apply. [ADR 0007](adr/0007-bulk-timetable-input.md) records the detection,
-validation, clipboard and ownership decisions within that request.
+The user authorized School and Canonical spreadsheet text import, template copy,
+candidate selection, preview and atomic Apply. [ADR 0007](adr/0007-bulk-timetable-input.md)
+defines detection and confirmation. [ADR 0040](adr/0040-variable-period-count.md)
+extends both modes to 7–10 periods.
 
-- Both importers produce exactly 35 independent SchoolDay/PeriodNumber slots
-  containing unchanged SubjectText/ClassText strings.
-- School detects a unique contiguous 1–7 × 5 signature at any column, validates
+- Both importers preserve SubjectText/ClassText and the source row count K,
+  including trailing blanks. The semester has N visible periods.
+- School detects a unique sequence of five day groups at any column, validates
   available weekday evidence and offers structurally supported two-row candidates.
+  K is the greater of seven and the longest day. Name every day that ends
+  before K and fill its missing cells through K.
   Ambiguity requires explicit selection/confirmation or a validation error.
-- Canonical validates exact 8×11 shape, exact headers and ordered 1–7 period rows.
-- Preview never changes the active week. Explicit Apply replaces the entire
-  validated week once; Cancel/X/Escape and invalid input leave it unchanged.
+- Canonical copy produces (N+1)×11. Import requires (K+1)×11 with exact headers
+  and ordered labels 1–K.
+- Preview shows the resulting N rows. Apply replaces rows 1–min(K,N) once.
+  Explain retained rows when K < N. Warn if any out-of-range source cell has
+  content when K > N. Preserve all hidden rows. Cancel/X/Escape and invalid
+  input leave the week unchanged.
 - Clipboard copy occurs only through an explicit template-copy action. The editor
   retains ordinary text paste; whole-table Ctrl+V belongs only to the timetable.
-- Values last until app exit. Durable M2 Save remains future work. No profiles,
-  semester history, date override or persistence are implemented in this milestone.
+- Apply saves the active semester before publishing. Date overrides and vacations survive.
 
 Earlier Editing Foundation exclusions describe that completed milestone, not a
 prohibition on this subsequently authorized Bulk milestone.
@@ -750,23 +764,26 @@ metadata를 추적한다. License 불명확 font를 자동 다운로드/재배�
 system picker/online browser/downloader/cache/font persistence/custom preset persistence는
 구현하지 않는다. 자세한 방향은 ARCHITECTURE/FEATURE-MAP 및 ADR 0008 후속 기록을 따른다.
 
-## Base Period Schedule Editing — approved 2026-09-10
+## Base Period Schedule Editing — updated 2026-12-23
 
 [ADR 0009](adr/0009-editable-base-period-schedule.md) records the user-approved editing policy.
-Committed base schedules contain exactly 1..7, in that order, with Start < End and
+[ADR 0040](adr/0040-variable-period-count.md) extends it to 7–10 periods.
+Committed schedules contain consecutive periods from one, with Start < End and
 previous End <= next Start. Gaps/touching are allowed; reversed chronological order
 and overlap reject the entire Apply, without silent reorder or renumbering. General
 Core resolver support for unordered calculation inputs remains unchanged.
 
-An owned seven-row HH:mm editor opens from `일과 시간 편집...` in the timetable context
+An owned HH:mm editor opens from `일과 시간 편집...` in the timetable context
 menu. Read-only period numbers, independent invalid-capable text Draft, complete
-parse/validation, Korean field/pair errors, atomic in-memory Apply-and-close and
+parse/validation, Korean field/pair errors, durable Apply-and-close and
 Cancel/X/Escape discard are required. Failure keeps both runtime and the editor Draft.
 Successful replacement immediately refreshes Header/countdown/highlight together
 using one clock and one schedule snapshot. Timetable SubjectText/ClassText are unchanged.
 
-This milestone has no persistence: restarting uses defaults. It does not implement
-Settings P2, date override, font management or the other excluded future features.
+교시 추가는 직전 종료 10분 뒤부터 50분을 제안한다. 종료 시각을 읽을 수 없거나 같은 날에
+끝나지 않으면 두 칸을 비운다. 마지막 교시만 지울 수 있다. 기본 시간표, 직접 편집한 날짜,
+방학 반복 시간표, 날짜 수업 중 새로 숨겨질 내용이 있으면 초안에 바로 알린다. 적용은 가능하며
+다시 늘리면 수업이 돌아온다. 저장 후 표시 행 수와 창의 최소 높이를 함께 갱신한다.
 
 ## Optional Lunch Break Presentation — approved future requirement 2026-09-10
 
@@ -796,9 +813,11 @@ extends this contract. Native checks have not been performed for the extension.
 - DateOnly identifies a weekday exception. Timetable and period schedule are independently
   optional: neither/base, timetable only, schedule only, or both. Base data is unchanged.
 - 기본 시간표 inherits the date's vacation or base weekday. 다른 요일 시간표 links to a
-  Monday–Friday source. 직접 편집 alone enables the seven rows, initialized from what the
+  Monday–Friday source. 직접 편집 alone enables the visible rows, initialized from what the
   date currently shows. It saves a complete immutable snapshot. The schedule checkbox
-  remains independent.
+  remains independent. A new date schedule copies vacation times when present, otherwise
+  semester times. Only trailing time pairs after period seven may be blank. Keep an
+  unchanged schedule intact. Changed times replace it with the entered visible prefix.
 - F2/double-click follows displayed provenance. Schedule-only exceptions do not change it.
   The editor labels and captures semester, source, date, weekday and period at open.
   Midnight never retargets it. See the vacation and link rules below.
@@ -832,6 +851,12 @@ Verification/evidence scope: [Date Overrides](DATE-OVERRIDES.md).
   기본 시간표 복사는 반복 시간표 초안에만 반영한다. 같은 날짜와 교시에 두 수업이 있으면
   그날만 날짜 수업을 표시한다. 빈 시간표로 전환했다 돌아와도 적용 전에는 두 초안이 남는다.
   빈 시간표를 적용하면 숨긴 수업을 검증하지 않고 두 초안을 함께 버린다.
+- 빈 시간표와 보충 시간표 모두에서 방학 일과 시간 사용을 선택할 수 있다. 처음 켜면 학기 일과를
+  복사한다. 시간표 유형을 바꾸거나 체크를 해제해도 초안은 유지한다. 체크를 해제한 채 적용하면
+  시각을 검증하지 않고 방학 일과를 해제한다. 날짜별 일과와 마찬가지로 학기 교시 수만큼 표시하고
+  8교시부터는 끝에서 연속된 시작·종료 쌍만 비울 수 있다. 시각을 바꾸지 않으면 숨긴 교시까지
+  보존하고 바꾸면 화면에서 입력한 교시까지만 저장한다. 시각 오류가 있으면 해당 방학을 선택하고
+  오류 앞에 방학 이름을 표시한다.
 - 날짜 수업은 방학 기간 안의 평일과 교시로 지정한다. 같은 날짜·교시는 한 번만 넣을 수 있고
   교과나 반 중 하나는 있어야 한다. 수업 추가는 마지막 행의 날짜와 다음 교시를 쓰되 마지막
   교시를 넘지 않는다. 첫 행은 시작일과 1교시다. 날짜가 주말이거나 비어 있어도 그대로 둔다.
@@ -843,17 +868,19 @@ Verification/evidence scope: [Date Overrides](DATE-OVERRIDES.md).
 - 날짜별 시간표 예외가 방학보다, 방학이 기본 시간표보다 우선한다. 연결은 보충 기간이면 보충
   시간표의 해당 요일, 그 밖에는 학기 기본 시간표의 해당 요일을 따른다. 같은 요일도 연결할 수 있다.
   원본 요일 수정은 즉시 반영한다. 연결에는 어느 날짜의 예외나 날짜 수업도 섞지 않는다. 머리글은 `수(금)`처럼
-  표시한다. 일과 시각은 해당 날짜의 일과 예외 또는 학기의 기본 일과를 따른다.
+  표시한다. 일과 시각은 날짜별 일과, 방학 일과, 학기 일과 순으로 처음 있는 일과를 쓴다.
+  빈 방학도 별도 일과를 가질 수 있다. 학기와 선택한 일과 중 짧은 쪽까지만 계산하며 시각을 섞지 않는다.
 - 빈 방학 평일에 시간표 예외가 없으면 칸을 비우고 편집 대신 날짜별 예외 설정을 안내한다.
   보충 시간표에서 날짜 수업을 편집할 때는 해당 날짜를, 나머지 칸에는 매주 반복을 표시한다.
   날짜 수업의 교과와 반을 모두 지우면 그 수업만 삭제되어 반복 시간표가 다시 보인다.
   연결된 칸은 적용 전에 대상을 안내하고, 적용하면
-  표시된 하루 전체에 수정값을 반영해 그 날짜만 직접 편집으로 바꾼다. 원본 요일과 일과 예외는 유지한다.
+  숨긴 칸까지 포함한 원본 요일 전체에 수정값을 반영해 그 날짜만 직접 편집으로 바꾼다. 원본 요일과 일과 예외는 유지한다.
+  날짜와 보충 시간표를 편집할 때 숨긴 칸과 날짜 수업은 보존한다. 기간을 줄여 숨긴 수업이 범위 밖으로 나가면 적용을 막는다.
 - 방학 평일에는 직접 편집과 연결까지 반영한 뒤 교과와 반이 모두 빈 문자열인 칸을 제외한다.
   공백 문자는 보존한다. 남은 교시 번호와 시각으로 상태·카운트다운·점심·강조를 계산한다.
   3교시만 있으면 `3교시까지`로 시작해 종료 시각부터 `오늘 수업 종료`다. 2·5교시만 있으면
   그 사이는 쉬는시간이다. 수업이 없으면 `방학 중`이며 카운트다운과 강조가 없다.
-  방학 밖에서는 빈 칸도 교시로 세고 주말에는 방학 중에도 Weekend를 유지한다.
+  방학 밖에서는 1~7교시만 빈 칸도 센다. 주말에는 방학 중에도 Weekend를 유지한다.
 
 이 변경의 네이티브 검사는 수행하지 않았다.
 
@@ -904,7 +931,7 @@ future week-browsing requirement.
   Other weeks have zero highlighted cells. Today header indication is independent and
   changes background only, preserving layout geometry.
 - Midnight and week boundaries update actual state/Today/highlight without auto-navigation.
-  Clock ticks never rebuild the 35 cell objects or the five column objects.
+  Clock ticks never rebuild the cells or the five column objects.
 - F2/double-click captures the displayed source and exact target at editor open.
   Navigation cannot retarget the open Draft. Base edits also refresh dates linked to that source.
 - School/Canonical bulk import remains Base-only. Date-click/calendar/Today actions are deferred.
@@ -1010,7 +1037,8 @@ converted from physical pixels with that window's current per-monitor DPI. Growt
 bottom edge moves the window upward only as far as needed to keep it inside that work area.
 
 If the complete content exceeds the work area, the window is capped there and only the
-timetable body (period labels and 35 cells) scrolls vertically; current status and week
+timetable body (period labels and visible cells) scrolls vertically. The weekday columns
+stay aligned with the body even when a scrollbar appears. Text size stays fixed. Status and week
 navigation remain visible. Cell text is never clipped as the fallback. When content becomes
 shorter, height returns to the retained user-preferred height rather than overwriting that
 preference. User resize cannot make actual height smaller than the applicable content/work-area
@@ -1065,7 +1093,7 @@ elevation or policy bypass. [Contract and evidence](AUTOSTART.md).
 PLANNED entries for this milestone. Implementation/verification: [Semester Sets](SEMESTER-SETS.md).
 
 Profile contains one or more ordered SemesterSets and a valid ActiveSemesterId. Each stable
-GUID identifies a user-named semester containing its base 35 cells, seven periods and independent
+GUID identifies a user-named semester containing its base week, 7–10 periods and independent
 date timetable/period overrides, plus its vacation periods. Semester names are plain labels, trimmed on input, nonblank, at most
 80 UTF-16 code units and unique by ordinal case-insensitive comparison. Vacation dates never select a semester.
 
@@ -1074,7 +1102,7 @@ week and global style remain unchanged; actual Application Clock today resolves 
 semester for status/countdown/highlight. Editors pin semester ID plus source/date/slot and reject
 stale targets. Bulk import is captured-semester Base-only and identifies the target in preview.
 
-Create defaults to empty timetable, copies active base periods and never copies date overrides or vacations.
+Create defaults to an empty timetable, copies the first seven active base periods and never copies date overrides or vacations.
 The optional default-OFF timetable copy copies only base cells. Creation and activation are one
 transaction. Rename preserves ID/data/order. Delete requires confirmation and rejects active or
 last semester. No fallback activation, reorder, undo/trash or multi-teacher implementation.
@@ -1084,7 +1112,7 @@ state remain separate. v1-v4 profiles load as one neutral 기본 학기 without 
 v5 preserves all semesters. Profiles v1–v5 load without vacations or links. Before the first v6
 write, preserve one exact copy of the original bytes under the applicable display extension
 name or `profile-before-schema6-*.json`. Failure blocks the write. Schema v6 requires each
-semester's `vacations`, each vacation's nullable `timetable` and non-null `lessons` array,
+semester's `vacations`, each vacation's nullable `periodSchedule` and `timetable` and non-null `lessons` array,
 and each override's nullable `timetableSourceDay`. All semesters must
 validate or the whole profile degrades. Backup envelope v1 exports embedded profile v6 and
 accepts v4, v5 and v6. Restore, rollback and recovery preserve all semesters and global data.
