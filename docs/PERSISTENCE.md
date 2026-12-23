@@ -16,9 +16,11 @@ Preset files remain independent v1.
 | Required field | Stored meaning |
 | --- | --- |
 | `semesterSets[].vacations` | Array in start-date order. An empty list is valid. Each entry has a nonempty `vacationId` GUID unique in its semester, a trimmed `name` of 1–80 characters, and inclusive `startDate` and `endDate` in `yyyy-MM-dd` format. Reversed and overlapping ranges are invalid. |
-| `vacations[].activePeriodCount` and `timetable` | Both null for an empty vacation. Otherwise store a count from 1 through `WeeklyTimetable.PeriodCount` and the complete weekday/period cell array, including cells beyond that count. |
+| `vacations[].timetable` | Null for 빈 시간표. For 보충 시간표 store the complete weekday/period cell array, even when only dated lessons are used and all weekly cells are blank. |
+| `vacations[].lessons` | Required non-null array sorted by date then period. Use `[]` for no lessons. A null timetable requires `[]`. Each entry has exactly `date` (a weekday in the inclusive range, `yyyy-MM-dd`), `periodNumber` (integer from 1 through `WeeklyTimetable.PeriodCount`), `subjectText` and `classText` (strings). Both strings cannot be empty. Preserve whitespace. Each date/period pair occurs at most once per vacation. |
 | `dateOverrides[].timetableSourceDay` | Null or the canonical weekday name from `Monday` through `Friday`. A link requires a null `timetable`. A direct day stores all cells for the target weekday. `periodSchedule` is independent. With no timetable, link or schedule, remove the entry. |
 
+The unshipped v6 format changed in place. The former `activePeriodCount` field is invalid.
 One malformed entry, including one in an inactive semester, rejects the whole profile.
 The strict v5 reader does not accept v6 fields. Versions 1–4 load into 기본 학기 and v5
 retains its semester collection. All five versions start with no vacations or links.

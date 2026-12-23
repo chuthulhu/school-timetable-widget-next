@@ -128,8 +128,7 @@ public sealed class CurrentStatusRefreshLoop : IDisposable
             if (effective is not null && effective.Date != snapshot.Date)
                 throw new InvalidOperationException("Effective configuration has a different date.");
             var schedule = effective?.ActivePeriods ?? _getSchedule();
-            var status = effective is { IsVacationDay: true } &&
-                snapshot.Date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)
+            var status = effective is { IsVacationDay: true }
                 ? CurrentStatusResult.Vacation()
                 : CurrentStatusResolver.Resolve(snapshot, schedule);
             var countdown = CurrentStatusCountdownCalculator.Calculate(snapshot, status);

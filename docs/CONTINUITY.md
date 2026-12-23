@@ -29,18 +29,27 @@ The user approved the [design](superpowers/specs/2026-12-23-vacation-weekday-sub
 [ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md) records the decision.
 일과 › 날짜별 예외 설정... offers a live weekday link or a direct day alongside the default.
 일과 › 방학 기간 설정... edits inclusive empty or supplementary periods in one draft.
+Task 6 adds 매주 반복 and 특정 날짜 수업. A dated lesson replaces just its own slot.
+On vacation weekdays only nonblank resolved cells count, including direct and linked days.
+An empty result shows 방학 중. The unshipped v6 format now requires a `lessons` array
+for each vacation and no longer stores a period count.
 The active semester owns both features. See [date and cell behavior](DATE-OVERRIDES.md).
 
 [Profile v6](PERSISTENCE.md) reads v1–v6 and preserves the original bytes before upgrading
 on write. [Backup v1](BACKUP-RESTORE.md) exports embedded v6 and reads v4–v6.
 
-On Windows, `dotnet build SchoolTimetableWidget.sln --no-restore` finished with 0 warnings
-and 0 errors. The full Windows suite (`dotnet test --no-build`) passed **1,502 tests, 0 failed,
-0 skipped**, with repository-local or TEMP data and unshown WPF objects. The Core-only suite
-(`CoreOnlyTests=true`), run on Windows in a separate copy, passed **319 tests, 0 failed,
-0 skipped**. Linux Core-only results come from CI and are not recorded here.
-The app was not launched. **Native checks have not been performed** for
-these changes, including actual menu input, Esc, title-bar X, IME and DPI.
+Task 6 verification on Windows used repository-local temporary data and unshown WPF objects.
+
+- `dotnet build SchoolTimetableWidget.sln --no-restore -p:UseSharedCompilation=false`
+  finished with **0 warnings, 0 errors**.
+- `dotnet test SchoolTimetableWidget.sln --no-restore --no-build` passed **1,538 tests,
+  0 failed, 0 skipped**. The focused vacation, v6 and date editor run passed 141 tests.
+- The Core-only suite (`CoreOnlyTests=true`), run on Windows in a separate copy, passed
+  **322 tests, 0 failed, 0 skipped**. Linux Core-only results come from CI and are not
+  recorded here.
+
+The app was not launched. **Native checks have not been performed for this change**,
+including actual menu and date entry, Esc, title-bar X, IME and DPI.
 
 ### Color adjustment hue bar fix — 2026-11-05
 

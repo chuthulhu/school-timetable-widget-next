@@ -128,7 +128,7 @@ A4 Status Header, A5 Application Clock, A6 Current Status State Model, A7 Countd
 | M1 | Timetable | 월~금 × 7교시, 독립 35셀, 빈 셀 허용. canonical SubjectText/ClassText 두 plain string에 한글/Unicode, 앞뒤 공백, whitespace-only, newline 보존. Desktop은 교과 다음 반 표시; 정확히 empty인 필드는 구분 줄바꿈 생략 | Timetable spec; A2, R3. plain text는 기존 editor 의미를 유지하고 main AutoText를 변경 |
 | M2 | Editing | Save 성공 즉시 화면에 반영하고 재시작 후 유지. Cancel/X는 미저장 편집만 폐기 | Timetable spec; R16 |
 | M3 | Period/time | 7교시 편집 및 아래 기본 profile 제공. 저장 성공 후 current-period 즉시 재계산 | Timetable spec; exact boundary는 APPROVED P4 `[start,end)` 및 A5 공통 clock 적용 |
-| M4 | Highlight | 오늘이 표시된 평일에는 현재 교시 한 칸을 비어 있어도 강조한다. 쉬는 시간, 주말, 시간표 예외가 없는 빈 방학에는 강조하지 않는다. 보충 시간표는 해당 날짜의 유효 교시까지만 강조한다. | Timetable spec, ADR 0039, 날짜 stale 제거 R4, layout 불변 R5 |
+| M4 | Highlight | 오늘이 표시된 평일에는 현재 교시 한 칸을 강조한다. 방학 밖에서는 빈 칸도 강조하고 방학 평일에는 교과나 반이 있는 칸만 강조한다. 쉬는 시간과 주말에는 강조하지 않는다. | Timetable spec, ADR 0039, 날짜 stale 제거 R4, layout 불변 R5 |
 | M5 | Appearance | font/colors/opacity live preview, Apply 후 persistence, restart restore. header/body 및 highlight의 설정 의미 유지 | Settings spec; transaction은 P2, 크기/minimum은 P3 |
 | M6 | Window | move, resize, geometry restore, hide/show, DPI/multi-monitor의 자연스러운 크기 변화와 왕복 안정성 | Recovery status / Windows runbook; P3/P6 |
 | M7 | Data | 사용자 profile backup/restore, 파일 기반 timetable/time sharing | Data lifecycle spec; P8/P9/P10. legacy에 JSON export UI가 있었다고 주장하지 않음 |
@@ -162,7 +162,7 @@ ADR 0039에서 Vacation을 추가해 상태는 아래 6개다. current/next/tran
 | Break | 평일 두 교시 사이 공백 | null | 시간상 다음 교시 번호 | 다음 Start |
 | AfterLastPeriod | 평일 마지막 교시 종료 이후 | null | null | null |
 | Weekend | 토요일/일요일 | null | null | null |
-| Vacation | 빈 방학 중 시간표 예외가 없는 평일 | null | null | null |
+| Vacation | 날짜별 예외까지 반영한 뒤 수업이 하나도 없는 방학 평일 | null | null | null |
 
 TransitionTime은 현재 상태가 다음 상태로 바뀌는 예정 local school time이며 날짜가 없다.
 이는 countdown duration이 아니다. 상태 결과/Resolver는 countdown 계산·정규화를 하지 않으며
@@ -279,7 +279,7 @@ A8 formatter foundation은 UI type, Header ViewModel/XAML, timer/polling/live up
 
 별도 Desktop refresh loop가 clock, 주입된 schedule, ViewModel과 DispatcherTimer를 조립한다.
 한 RefreshNow cycle은 IApplicationClock.GetSnapshot()을 정확히 한 번 호출한다. 같은 snapshot의
-날짜로 시간표와 일과를 결정하고, 빈 방학 평일에 시간표 예외가 없으면 Vacation을 사용한다.
+날짜로 시간표와 일과를 결정하고, 방학 평일에 유효 교시가 없으면 Vacation을 사용한다.
 그 밖에는 CurrentStatusResolver가 유효 교시로 상태를 구한다. 그 결과로 countdown과 현재 칸을
 정하고 Header와 시간표에 반영한다. 중간 clock 재조회는 없다.
 
@@ -314,12 +314,12 @@ Phase 0.7은 ViewModel + live refresh loop foundation이다. Header XAML/renderi
 | 상태 | 현재 시각 예 | 학교 상태 예 | Current body cell |
 | --- | --- | --- | --- |
 | 평일 수업 전 | 08:42:11 | 1교시까지 17분 | 강조 없음 |
-| 수업 중 | 09:23:18 | 1교시 · 종료까지 26분 | 해당 요일/current period 1셀을 강하게 강조; 빈 셀도 포함 |
+| 수업 중 | 09:23:18 | 1교시 · 종료까지 26분 | 해당 요일의 현재 교시 한 칸을 강조한다. 방학 밖에서는 빈 칸도 포함한다. |
 | 쉬는시간 | 09:54:07 | 쉬는시간 · 2교시까지 5분 | 강조 없음 |
 | 긴 교시간 공백 | 13:07:42 | 쉬는시간 · 5교시까지 52분 | 강조 없음 |
 | 마지막 수업 이후 | 16:58:26 | 오늘 수업 종료 | 강조 없음 |
 | 주말 | 11:24:03 | 오늘은 수업이 없습니다 | 강조 없음 |
-| 시간표 예외가 없는 빈 방학 평일 | 09:23:18 | 방학 중 | 강조 없음 |
+| 수업이 없는 방학 평일 | 09:23:18 | 방학 중 | 강조 없음 |
 
 표는 기본 교시 profile의 UX 예이며 countdown의 내림·정규화 의미는 A7을 따른다.
 수업 중 countdown은 현재 교시 종료까지, 수업 전/쉬는시간은 다음 교시 시작까지의 남은 시간을 뜻한다.
@@ -828,21 +828,32 @@ Verification/evidence scope: [Date Overrides](DATE-OVERRIDES.md).
   양 끝을 포함하고 해가 바뀌어도 적용한다. 하루짜리와 바로 이어지는 기간은 허용하고 겹치면 저장하지 않는다.
 - 일과 메뉴의 날짜별 예외 설정... 다음에 방학 기간 설정...을 둔다. 추가하면 이름은 방학,
   두 날짜는 Application Clock의 오늘, 유형은 빈 시간표다. 추가·삭제·수정은 모두 한 초안에서 한다.
-  보충 시간표는 교시 수와 월~금의 교과·반을 편집하며 기본 시간표 복사는 초안에만 반영한다.
-  적용 전에는 빈 시간표로 전환했다 돌아와도 입력값이 남는다.
+  보충 시간표에서 매주 반복할 월~금 시간표와 특정 날짜 수업을 함께 편집한다. 한쪽만 써도 된다.
+  기본 시간표 복사는 반복 시간표 초안에만 반영한다. 같은 날짜와 교시에 두 수업이 있으면
+  그날만 날짜 수업을 표시한다. 빈 시간표로 전환했다 돌아와도 적용 전에는 두 초안이 남는다.
+  빈 시간표를 적용하면 숨긴 수업을 검증하지 않고 두 초안을 함께 버린다.
+- 날짜 수업은 방학 기간 안의 평일과 교시로 지정한다. 같은 날짜·교시는 한 번만 넣을 수 있고
+  교과나 반 중 하나는 있어야 한다. 수업 추가는 마지막 행의 날짜와 다음 교시를 쓰되 마지막
+  교시를 넘지 않는다. 첫 행은 시작일과 1교시다. 날짜가 주말이거나 비어 있어도 그대로 둔다.
+  날짜가 없거나 기간을 줄여 수업이 기간 밖으로 나가는 등 잘못된 행이 있으면 적용을 막고
+  해당 방학을 선택한다. 오류에는 방학 이름, 날짜(또는 날짜 누락), 교시를 표시한다.
 - 적용은 전체 목록을 검증하고 한 번 저장한 뒤 화면에 반영하고 닫는다. 오류에는 해당 기간을
   표시한다. 학기나 원본이 바뀌면 적용을 거부한다. 저장 실패 시 기존 값과 초안을 유지하고
   오류를 표시한다. 취소·X·Esc는 저장하지 않는다.
 - 날짜별 시간표 예외가 방학보다, 방학이 기본 시간표보다 우선한다. 연결은 보충 기간이면 보충
   시간표의 해당 요일, 그 밖에는 학기 기본 시간표의 해당 요일을 따른다. 같은 요일도 연결할 수 있다.
-  원본 요일 수정은 즉시 반영하고 특정 날짜에만 둔 예외는 따라가지 않는다. 머리글은 `수(금)`처럼
+  원본 요일 수정은 즉시 반영한다. 연결에는 어느 날짜의 예외나 날짜 수업도 섞지 않는다. 머리글은 `수(금)`처럼
   표시한다. 일과 시각은 해당 날짜의 일과 예외 또는 학기의 기본 일과를 따른다.
 - 빈 방학 평일에 시간표 예외가 없으면 칸을 비우고 편집 대신 날짜별 예외 설정을 안내한다.
-  보충 시간표 칸은 해당 방학을 수정한다. 연결된 칸은 적용 전에 대상을 안내하고, 적용하면
+  보충 시간표에서 날짜 수업을 편집할 때는 해당 날짜를, 나머지 칸에는 매주 반복을 표시한다.
+  날짜 수업의 교과와 반을 모두 지우면 그 수업만 삭제되어 반복 시간표가 다시 보인다.
+  연결된 칸은 적용 전에 대상을 안내하고, 적용하면
   표시된 하루 전체에 수정값을 반영해 그 날짜만 직접 편집으로 바꾼다. 원본 요일과 일과 예외는 유지한다.
-- 보충 기간에는 지정한 교시 수(1~7)까지만 상태·카운트다운·점심·강조를 계산한다. 직접 편집한
-  날짜는 교과나 반이 비어 있지 않은 마지막 교시까지 필요한 만큼 연장한다. 4교시로 끝나면
-  점심 표시가 켜져 있어도 4교시 종료 시각부터 `오늘 수업 종료`다.
+- 방학 평일에는 직접 편집과 연결까지 반영한 뒤 교과와 반이 모두 빈 문자열인 칸을 제외한다.
+  공백 문자는 보존한다. 남은 교시 번호와 시각으로 상태·카운트다운·점심·강조를 계산한다.
+  3교시만 있으면 `3교시까지`로 시작해 종료 시각부터 `오늘 수업 종료`다. 2·5교시만 있으면
+  그 사이는 쉬는시간이다. 수업이 없으면 `방학 중`이며 카운트다운과 강조가 없다.
+  방학 밖에서는 빈 칸도 교시로 세고 주말에는 방학 중에도 Weekend를 유지한다.
 
 이 변경의 네이티브 검사는 수행하지 않았다.
 
@@ -1073,7 +1084,8 @@ state remain separate. v1-v4 profiles load as one neutral 기본 학기 without 
 v5 preserves all semesters. Profiles v1–v5 load without vacations or links. Before the first v6
 write, preserve one exact copy of the original bytes under the applicable display extension
 name or `profile-before-schema6-*.json`. Failure blocks the write. Schema v6 requires each
-semester's `vacations` and each override's nullable `timetableSourceDay`. All semesters must
+semester's `vacations`, each vacation's nullable `timetable` and non-null `lessons` array,
+and each override's nullable `timetableSourceDay`. All semesters must
 validate or the whole profile degrades. Backup envelope v1 exports embedded profile v6 and
 accepts v4, v5 and v6. Restore, rollback and recovery preserve all semesters and global data.
 

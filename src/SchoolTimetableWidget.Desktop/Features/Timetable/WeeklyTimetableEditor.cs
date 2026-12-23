@@ -1,3 +1,4 @@
+using SchoolTimetableWidget.Core.Features.SchoolDays;
 using SchoolTimetableWidget.Core.Features.Timetable;
 using SchoolTimetableWidget.Desktop.Features.DateOverrides;
 using SchoolTimetableWidget.Desktop.Features.Vacations;
@@ -45,13 +46,23 @@ public sealed class WeeklyTimetableEditor
         else if (column?.Vacation is { Supplementary: { } week } vacation)
         {
             var vacations = Vacations ?? throw new InvalidOperationException("Vacation editing is not configured.");
+            var lesson = vacation.Lessons.FirstOrDefault(row =>
+                row.Date == column.Date && row.PeriodNumber == slot.PeriodNumber);
+            var scope = lesson is null ? "매주 반복" : FormattableString.Invariant($"{lesson.Date:yyyy년 MM월 dd일}만");
             string? error = null;
-            session = new($"편집 대상: {vacation.Name} 보충 시간표\n{label}", week[slot.Day, slot.PeriodNumber].Value, value =>
+            session = new($"편집 대상: {vacation.Name} 보충 시간표 ({scope})\n{label}", cell.Value, value =>
             {
                 error = null;
                 if (semesterId != _owner.GetSemesterId?.Invoke() || !_owner.IsCurrentSource(column)) return false;
                 var items = vacations.Items;
-                var changed = vacation.WithSupplementary(week.WithCellValue(slot.Day, slot.PeriodNumber, value));
+                VacationPeriod changed;
+                if (lesson is null)
+                    changed = vacation.WithSupplementary(week.WithCellValue(slot.Day, slot.PeriodNumber, value));
+                else if (value.IsBlank)
+                    changed = vacation.WithLessons(vacation.Lessons.Where(row => row != lesson));
+                else
+                    changed = vacation.WithLessons(vacation.Lessons.Select(row => row == lesson
+                        ? new VacationLesson(lesson.Date, lesson.PeriodNumber, value) : row));
                 if (vacations.TryReplaceAll(items, items.Select(v => v == vacation ? changed : v).ToArray())) return true;
                 error = vacations.CommitError;
                 return false;

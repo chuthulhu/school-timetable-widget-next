@@ -38,7 +38,7 @@ public sealed class VacationEditSession : ObservableObject
     public void Add()
     {
         var today = _getToday();
-        var draft = new VacationDraft(new(Guid.NewGuid(), "방학", today, today, null, null));
+        var draft = new VacationDraft(new(Guid.NewGuid(), "방학", today, today, null));
         Periods.Add(draft);
         Selected = draft;
     }
@@ -71,11 +71,38 @@ public sealed class VacationEditSession : ObservableObject
                     return Reject($"'{name}': 시작일과 종료일을 선택해 주세요.", draft);
                 if (end < start)
                     return Reject($"'{name}': 종료일이 시작일보다 빠릅니다.", draft);
-                if (candidate.LastOrDefault() is { } previous && DateOnly.FromDateTime(start) <= previous.End)
+                var first = DateOnly.FromDateTime(start);
+                var last = DateOnly.FromDateTime(end);
+                if (candidate.LastOrDefault() is { } previous && first <= previous.End)
                     return Reject($"'{previous.Name}'와(과) '{name}'의 기간이 겹칩니다.", draft);
-                candidate.Add(new(draft.VacationId, name, DateOnly.FromDateTime(start), DateOnly.FromDateTime(end),
-                    draft.UseSupplementary ? draft.CreateWeek() : null,
-                    draft.UseSupplementary ? draft.ActivePeriodCount : null));
+                if (draft.IsEmpty)
+                {
+                    candidate.Add(new(draft.VacationId, name, first, last, null));
+                    continue;
+                }
+                var lessons = new List<VacationLesson>();
+                var slots = new HashSet<(DateOnly, int)>();
+                foreach (var row in draft.Lessons)
+                {
+                    var period = row.PeriodNumber;
+                    if (row.Date is not { } selected)
+                        return Reject($"'{name}' {period}교시 수업의 날짜를 선택해 주세요.", draft);
+                    var date = DateOnly.FromDateTime(selected);
+                    var label = FormattableString.Invariant($"'{name}' {date:yyyy-MM-dd} {period}교시");
+                    if (date < first || date > last)
+                        return Reject($"{label} 수업이 방학 기간을 벗어났습니다.", draft);
+                    if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                        return Reject($"{label} 수업은 평일로 옮겨 주세요.", draft);
+                    if (period is < 1 or > WeeklyTimetable.PeriodCount)
+                        return Reject($"{label} 수업의 교시를 다시 선택해 주세요.", draft);
+                    if (!slots.Add((date, period)))
+                        return Reject($"{label}에 이미 수업이 있습니다.", draft);
+                    var value = new TimetableCellValue(row.SubjectText, row.ClassText);
+                    if (value.IsBlank)
+                        return Reject($"{label} 수업의 교과나 반을 입력해 주세요.", draft);
+                    lessons.Add(new(date, period, value));
+                }
+                candidate.Add(new(draft.VacationId, name, first, last, draft.CreateWeek(), lessons));
             }
             if (!_target.TryReplaceAll(_baseline, candidate)) return Reject(_target.CommitError ?? stale);
             IsApplied = IsClosed = true;
@@ -109,7 +136,13 @@ public sealed class VacationDraft : ObservableObject
         Start = period.Start.ToDateTime(TimeOnly.MinValue);
         End = period.End.ToDateTime(TimeOnly.MinValue);
         _useSupplementary = !period.IsEmpty;
-        ActivePeriodCount = period.ActivePeriodCount ?? WeeklyTimetable.PeriodCount;
+        Lessons = new(period.Lessons.Select(row => new VacationLessonDraft
+        {
+            Date = row.Date.ToDateTime(TimeOnly.MinValue),
+            PeriodNumber = row.PeriodNumber,
+            SubjectText = row.Value.SubjectText,
+            ClassText = row.Value.ClassText
+        }));
         CopyFrom(period.Supplementary ?? WeeklyTimetable.Empty());
     }
 
@@ -123,8 +156,18 @@ public sealed class VacationDraft : ObservableObject
         get => _useSupplementary;
         set { if (SetProperty(ref _useSupplementary, value)) OnPropertyChanged(nameof(IsEmpty)); }
     }
-    public static IReadOnlyList<int> PeriodCounts { get; } = Enumerable.Range(1, WeeklyTimetable.PeriodCount).ToArray();
-    public int ActivePeriodCount { get; set; }
+    public ObservableCollection<VacationLessonDraft> Lessons { get; }
+
+    public void AddLesson()
+    {
+        var last = Lessons.LastOrDefault();
+        Lessons.Add(new()
+        {
+            Date = last is null ? Start : last.Date,
+            PeriodNumber = last is null ? 1 : Math.Min(last.PeriodNumber + 1, WeeklyTimetable.PeriodCount)
+        });
+    }
+
     public SchoolDay Weekday
     {
         get => _weekday;
@@ -144,4 +187,13 @@ public sealed class VacationDraft : ObservableObject
         from day in _days
         from row in day.Value
         select new TimetableCell(day.Key, row.PeriodNumber, new(row.SubjectText, row.ClassText)));
+}
+
+public sealed class VacationLessonDraft
+{
+    public static IReadOnlyList<int> PeriodNumbers { get; } = Enumerable.Range(1, WeeklyTimetable.PeriodCount).ToArray();
+    public DateTime? Date { get; set; }
+    public int PeriodNumber { get; set; }
+    public string SubjectText { get; set; } = "";
+    public string ClassText { get; set; } = "";
 }

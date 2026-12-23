@@ -92,11 +92,12 @@ public class DateOverrideViewTests
     });
 
     [Theory]
-    [InlineData(false, false, "")]
-    [InlineData(false, true, "Friday-1")]
-    [InlineData(true, false, "월 보충")]
-    [InlineData(true, true, "금 보충")]
-    public void DirectDraftStartsFromDisplayedVacationDateEvenOutsideViewedWeek(bool classes, bool linked, string subject)
+    [InlineData(false, false, "", "")]
+    [InlineData(false, true, "Friday-1", "Friday-3")]
+    [InlineData(true, false, "월 보충", "날짜 수업")]
+    [InlineData(true, true, "금 보충", "")]
+    public void DirectDraftStartsFromDisplayedVacationDateEvenOutsideViewedWeek(bool classes, bool linked,
+        string subject, string third)
     {
         using var temp = new TempProfile(); using var store = new JsonProfileStore(temp.Directory);
         var runtime = new ProfileRuntime(new(store), () => { }, _ => { });
@@ -106,15 +107,18 @@ public class DateOverrideViewTests
         var week = WeeklyTimetable.Empty().WithCellValue(SchoolDay.Monday, 1, new("월 보충", "A"))
             .WithCellValue(SchoolDay.Friday, 1, new("금 보충", "B"));
         Assert.True(runtime.Vacations.TryReplaceAll(runtime.Vacations.Items,
-            [new(Guid.NewGuid(), "방학", date, date, classes ? week : null, classes ? 4 : null)]));
+            [new(Guid.NewGuid(), "방학", date, date, classes ? week : null,
+                classes ? [new(date, 3, new("날짜 수업", ""))] : null)]));
         if (linked) Assert.True(runtime.Overrides.TryReplace(date, null, new(date, null, null, SchoolDay.Friday)));
         var session = runtime.DateEditor.CreateSession(date);
         Assert.Equal(subject, session.TimetableRows[0].SubjectText);
+        Assert.Equal(third, session.TimetableRows[2].SubjectText);
         session.UseTimetable = true;
         Assert.True(session.TryApply());
         var entry = runtime.Overrides.Get(date)!;
         Assert.Null(entry.TimetableSourceDay);
         Assert.Equal(subject, entry.Timetable![1].SubjectText);
+        Assert.Equal(third, entry.Timetable[3].SubjectText);
     }
 
     [Fact]

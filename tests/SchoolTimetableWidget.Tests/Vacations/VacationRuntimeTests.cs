@@ -17,7 +17,10 @@ public class VacationRuntimeTests
     private static readonly DateOnly Wednesday = DayFixtures.Monday.AddDays(2);
     private static readonly VacationPeriod Empty = new(Guid.NewGuid(), "방학", Wednesday, Wednesday, null, null);
     private static readonly VacationPeriod Classes = new(Guid.NewGuid(), "가을방학", DayFixtures.Monday,
-        Wednesday.AddDays(2), DayFixtures.Week().WithCellValue(SchoolDay.Friday, 1, new("보충", "A")), 4);
+        Wednesday.AddDays(2), DayFixtures.Week().WithCellValue(SchoolDay.Friday, 1, new("보충", "A")),
+        [new(DayFixtures.Monday, 3, new("특강", "A"))]);
+    private static readonly VacationPeriod FourPeriods = Classes.WithSupplementary(new(
+        Classes.Supplementary!.Cells.Select(c => c.PeriodNumber <= 4 ? c : new TimetableCell(c.Day, c.PeriodNumber, new("", "")))));
     private static readonly DateSpecificOverride Link = new(Wednesday, null, DayFixtures.ShortSchedule(), SchoolDay.Friday);
 
     private static ProfileSnapshot Profile(VacationPeriod? vacation, params DateSpecificOverride[] entries)
@@ -107,7 +110,7 @@ public class VacationRuntimeTests
     public void FourPeriodsStopCountdownLunchAndHighlightAtFourthEnd(int hour, int minute, string status, bool current)
         => HighlightTestDispatcher.Run(() =>
     {
-        var runtime = new ProfileRuntime(new(new Store(Profile(Classes))), () => { }, _ => { });
+        var runtime = new ProfileRuntime(new(new Store(Profile(FourPeriods))), () => { }, _ => { });
         var clock = new FakeApplicationClock(DayFixtures.Time(9, hour, minute));
         var header = new CurrentStatusHeaderViewModel();
         using var loop = new CurrentStatusRefreshLoop(clock, runtime.Resolve, header, runtime.Timetable, () => runtime.Lunch.Enabled);
@@ -116,6 +119,107 @@ public class VacationRuntimeTests
         Assert.Equal(4, loop.CurrentConfiguration!.ActivePeriods.Count);
         if (current) Assert.Same(runtime.Timetable.Columns[2].Cells[3], Assert.Single(runtime.Timetable.Cells, c => c.IsCurrent));
         else Assert.DoesNotContain(runtime.Timetable.Cells, c => c.IsCurrent);
+    });
+
+    [Fact]
+    public void SingleDatedLessonControlsCountdownHighlightEndAndNextDay() => HighlightTestDispatcher.Run(() =>
+    {
+        var tuesday = new DateOnly(2027, 1, 5);
+        var vacation = new VacationPeriod(Guid.NewGuid(), "겨울", tuesday, tuesday.AddDays(1),
+            WeeklyTimetable.Empty(), [new(tuesday, 3, new("물리", ""))]);
+        var runtime = new ProfileRuntime(new(new Store(Profile(vacation))), () => { }, _ => { });
+        var clock = new FakeApplicationClock(DayFixtures.Time());
+        var header = new CurrentStatusHeaderViewModel();
+        var vm = runtime.Timetable;
+        using var loop = new CurrentStatusRefreshLoop(clock, runtime.Resolve, header, vm, () => true);
+        foreach (var (date, hour, minute, status, current) in new[]
+        {
+            (tuesday, 9, 0, "3교시까지 2시간", false),
+            (tuesday, 11, 0, "3교시 · 종료까지 50분", true),
+            (tuesday, 11, 50, "오늘 수업 종료", false),
+            (tuesday.AddDays(1), 0, 0, "방학 중", false)
+        })
+        {
+            clock.CurrentSnapshot = new(new DateTimeOffset(date.ToDateTime(new(hour, minute)), TimeSpan.FromHours(9)),
+                ApplicationTimeSource.PcLocalFallback, 0);
+            loop.RefreshNow();
+            Assert.Equal(status, header.StatusText);
+            Assert.Equal(date, Assert.Single(vm.Columns, c => c.IsToday).Date);
+            var cell = vm.Columns[1].Cells[2];
+            Assert.Equal("물리", cell.Value.SubjectText);
+            if (current) Assert.Same(cell, Assert.Single(vm.Cells, c => c.IsCurrent));
+            else Assert.DoesNotContain(vm.Cells, c => c.IsCurrent);
+        }
+        Assert.Equal(4, clock.ReadCount);
+    });
+
+    [Theory]
+    [InlineData(false, 11, "쉬는시간 · 5교시까지 3시간")]
+    [InlineData(false, 12, "쉬는시간 · 5교시까지 2시간")]
+    [InlineData(false, 13, "쉬는시간 · 5교시까지 1시간")]
+    [InlineData(true, 13, "점심시간 · 5교시까지 1시간")]
+    public void LunchNeedsBothFourthAndFifthActive(bool fourth, int hour, string expected) => HighlightTestDispatcher.Run(() =>
+    {
+        var week = WeeklyTimetable.Empty().WithCellValue(SchoolDay.Wednesday, 2, new("수학", ""));
+        if (fourth) week = week.WithCellValue(SchoolDay.Wednesday, 4, new("과학", ""));
+        var vacation = Classes.WithSupplementary(week).WithLessons([new(Wednesday, 5, new("", "반"))]);
+        var runtime = new ProfileRuntime(new(new Store(Profile(vacation))), () => { }, _ => { });
+        var clock = new FakeApplicationClock(DayFixtures.Time(9, hour, 0));
+        var header = new CurrentStatusHeaderViewModel();
+        using var loop = new CurrentStatusRefreshLoop(clock, runtime.Resolve, header, runtime.Timetable, () => true);
+        loop.RefreshNow();
+        Assert.Equal(expected, header.StatusText);
+        Assert.DoesNotContain(runtime.Timetable.Cells, c => c.IsCurrent);
+    });
+
+    [Fact]
+    public void WeeklyTuesdayOnlyLeavesMondayOnVacationButEditable() => HighlightTestDispatcher.Run(() =>
+    {
+        var week = WeeklyTimetable.Empty().WithCellValue(SchoolDay.Tuesday, 3, new("수학", ""));
+        var vacation = Classes.WithLessons([]).WithSupplementary(week);
+        var clock = new FakeApplicationClock(DayFixtures.Time());
+        var header = new CurrentStatusHeaderViewModel();
+        CurrentStatusRefreshLoop? loop = null;
+        var runtime = new ProfileRuntime(new(new Store(Profile(vacation))), () => loop!.RefreshNow(), _ => { });
+        var vm = runtime.Timetable;
+        using (loop = new(clock, runtime.Resolve, header, vm, () => true))
+        {
+            loop.RefreshNow();
+            Assert.Equal("방학 중", header.StatusText);
+            Assert.DoesNotContain(vm.Cells, c => c.IsCurrent);
+            Assert.Equal("수학", vm.Columns[1].Cells[2].Value.SubjectText);
+            var cell = vm.Columns[0].Cells[4];
+            Assert.Null(vm.Editor.GetEditBlock(cell));
+            var edit = vm.Editor.BeginEdit(cell);
+            edit.SubjectText = "추가";
+            Assert.True(edit.TryApply());
+            Assert.Equal("5교시까지 50분", header.StatusText);
+        }
+    });
+
+    [Fact]
+    public void BaseSourceChangesRefreshTodaysLinkedVacationStatusWithTheGrid() => HighlightTestDispatcher.Run(() =>
+    {
+        var store = new Store(Profile(Empty, Link));
+        var clock = new FakeApplicationClock(DayFixtures.Time(9, 9, 10));
+        var header = new CurrentStatusHeaderViewModel();
+        CurrentStatusRefreshLoop? loop = null;
+        var runtime = new ProfileRuntime(new(store), () => loop!.RefreshNow(), _ => { });
+        var vm = runtime.Timetable;
+        using (loop = new(clock, runtime.Resolve, header, vm, () => true))
+        {
+            loop.RefreshNow();
+            Assert.True(vm.Cells[2].IsCurrent);
+            var edit = vm.Editor.BeginEdit(vm.Cells[4]);
+            edit.SubjectText = edit.ClassText = "";
+            Assert.True(edit.TryApply());
+            Assert.Equal("", vm.Cells[2].DisplayText);
+            Assert.Equal("2교시까지 50분", header.StatusText);
+            Assert.DoesNotContain(vm.Cells, c => c.IsCurrent);
+            Assert.True(vm.TryReplaceTimetable(vm.CommittedTimetable, WeeklyTimetable.Empty()));
+            Assert.Equal("방학 중", header.StatusText);
+            Assert.Equal(3, clock.ReadCount);
+        }
     });
 
     [Fact]
@@ -198,14 +302,16 @@ public class VacationRuntimeTests
         var vm = runtime.Timetable;
         vm.UpdateCurrent(Wednesday, null);
         var edit = vm.Editor.BeginEdit(vm.Cells[4]);
-        Assert.Equal("편집 대상: 가을방학 보충 시간표\n금요일 1교시", edit.TargetLabel);
+        Assert.Equal("편집 대상: 가을방학 보충 시간표 (매주 반복)\n금요일 1교시", edit.TargetLabel);
         Assert.Equal("보충", edit.SubjectText);
         edit.ClassText = "B";
         Assert.True(edit.TryApply());
         var changed = Assert.Single(runtime.Session.Current.ActiveSemester.Vacations);
         Assert.Same(changed, runtime.Vacations.Get(Wednesday));
         Assert.Equal(Classes.VacationId, changed.VacationId);
-        Assert.Equal(4, changed.ActivePeriodCount);
+        Assert.Same(Assert.Single(Classes.Lessons), Assert.Single(changed.Lessons));
+        Assert.Equal(Enumerable.Range(1, WeeklyTimetable.PeriodCount),
+            runtime.Resolve(Classes.End).ActivePeriods.Select(p => p.PeriodNumber));
         Assert.Equal(new("보충", "B"), changed.Supplementary![SchoolDay.Friday, 1].Value);
         Assert.Equal(changed.Supplementary[SchoolDay.Friday, 1].Value, vm.Cells[4].Value);
         Assert.Equal(vm.Cells[4].Value, vm.Cells[2].Value);
@@ -290,6 +396,84 @@ public class VacationRuntimeTests
     }
 
     [Fact]
+    public void ClearingLastDatedLessonEndsHighlightAndRestoresVacationStatus() => HighlightTestDispatcher.Run(() =>
+    {
+        var vacation = Classes.WithSupplementary(WeeklyTimetable.Empty());
+        var clock = new FakeApplicationClock(DayFixtures.Time(hour: 11, minute: 0));
+        var header = new CurrentStatusHeaderViewModel();
+        CurrentStatusRefreshLoop? loop = null;
+        var runtime = new ProfileRuntime(new(new Store(Profile(vacation))), () => loop!.RefreshNow(), _ => { });
+        var vm = runtime.Timetable;
+        using (loop = new(clock, runtime.Resolve, header, vm, () => true))
+        {
+            loop.RefreshNow();
+            var cell = Assert.Single(vm.Cells, c => c.IsCurrent);
+            var edit = vm.Editor.BeginEdit(cell);
+            edit.SubjectText = edit.ClassText = "";
+            Assert.True(edit.TryApply());
+            Assert.Equal("방학 중", header.StatusText);
+            Assert.Empty(runtime.Vacations.Items[0].Lessons);
+            Assert.DoesNotContain(vm.Cells, c => c.IsCurrent);
+            Assert.Equal("", cell.DisplayText);
+            Assert.Null(vm.Editor.GetEditBlock(cell));
+            Assert.Equal(2, clock.ReadCount);
+        }
+    });
+
+    [Fact]
+    public void DatedEditRetriesThenClearingRevealsWeeklyCellAndKeepsOtherLessons()
+    {
+        var vacation = Classes.WithLessons([.. Classes.Lessons, new(Wednesday, 3, new("특강", "B"))]);
+        var initial = Profile(vacation);
+        var store = new Store(initial) { Fail = true };
+        var runtime = new ProfileRuntime(new(store), () => { }, _ => { });
+        var vm = runtime.Timetable;
+        vm.UpdateCurrent(Wednesday, null);
+        var cell = vm.Columns[2].Cells[2];
+        var edit = vm.Editor.BeginEdit(cell);
+        Assert.Equal("편집 대상: 가을방학 보충 시간표 (2026년 09월 09일만)\n수요일 3교시", edit.TargetLabel);
+        Assert.Equal(new("특강", "B"), edit.OriginalValue);
+        edit.SubjectText = "";
+        Assert.False(edit.TryApply());
+        Assert.StartsWith("저장하지 못했습니다.", edit.ErrorText);
+        Assert.Same(initial, runtime.Session.Current);
+        Assert.Same(edit, vm.Editor.ActiveSession);
+        Assert.Equal("", edit.SubjectText);
+        Assert.Equal(edit.OriginalValue, cell.Value);
+        store.Fail = false;
+        Assert.True(edit.TryApply());
+        Assert.Equal(new("", "B"), cell.Value);
+        Assert.Equal(cell.Value, runtime.Vacations.Items[0].Lessons[1].Value);
+        Assert.Same(Classes.Supplementary, runtime.Vacations.Items[0].Supplementary);
+        var clear = vm.Editor.BeginEdit(cell);
+        clear.ClassText = "";
+        Assert.True(clear.TryApply());
+        Assert.Same(Classes.Lessons[0], Assert.Single(runtime.Vacations.Items[0].Lessons));
+        Assert.Equal(Classes.Supplementary![SchoolDay.Wednesday, 3].Value, cell.Value);
+        Assert.Equal(3, store.Writes);
+    }
+
+    [Theory]
+    [InlineData(true)] [InlineData(false)]
+    public void ChangingDatedProvenanceRejectsOpenLessonOrWeeklyCell(bool hasLesson)
+    {
+        var weekly = Classes.WithLessons([]);
+        var store = new Store(Profile(hasLesson ? Classes : weekly));
+        var runtime = new ProfileRuntime(new(store), () => { }, _ => { });
+        var vm = runtime.Timetable;
+        vm.UpdateCurrent(Wednesday, null);
+        var cell = vm.Columns[0].Cells[2];
+        var edit = vm.Editor.BeginEdit(cell);
+        edit.SubjectText = "변경";
+        var replacement = hasLesson ? weekly : Classes;
+        Assert.True(runtime.Vacations.TryReplaceAll(runtime.Vacations.Items, [replacement]));
+        Assert.False(edit.TryApply());
+        Assert.Equal(1, store.Writes);
+        Assert.Same(replacement, runtime.Session.Current.ActiveSemester.Vacations[0]);
+        Assert.Equal(hasLesson ? "Monday-3" : "특강", cell.Value.SubjectText);
+    }
+
+    [Fact]
     public void LinkCannotDetachAnObsoleteBaseWeek()
     {
         var store = new Store(Profile(null, Link));
@@ -324,7 +508,7 @@ public class VacationRuntimeTests
         var clock = new FakeApplicationClock(DayFixtures.Time(9, 13, 10));
         var header = new CurrentStatusHeaderViewModel();
         CurrentStatusRefreshLoop? loop = null;
-        var runtime = new ProfileRuntime(new(new Store(Profile(Classes, Link))), () => loop!.RefreshNow(),
+        var runtime = new ProfileRuntime(new(new Store(Profile(FourPeriods, Link))), () => loop!.RefreshNow(),
             date => { if (loop!.CurrentDate == date) loop.RefreshNow(); });
         var vm = runtime.Timetable;
         using (loop = new(clock, runtime.Resolve, header, vm, () => runtime.Lunch.Enabled))
@@ -371,11 +555,16 @@ public class VacationRuntimeTests
             Assert.Equal("", vm.Cells[2].DisplayText);
             Assert.True(runtime.Vacations.TryReplaceAll(runtime.Vacations.Items, [Classes]));
             Assert.Equal("보충", vm.Cells[4].Value.SubjectText);
+            Assert.Equal("특강", vm.Columns[0].Cells[2].Value.SubjectText);
+            var other = runtime.Semesters.ActiveSemesterId;
             Assert.Null(runtime.Semesters.Activate(initial.ActiveSemesterId));
             Assert.Same(Empty, Assert.Single(runtime.Vacations.Items));
             Assert.Equal("방학 중", header.StatusText);
             Assert.Equal("Friday-1", vm.Cells[4].Value.SubjectText);
             Assert.Equal(5, clock.ReadCount);
+            Assert.Null(runtime.Semesters.Activate(other));
+            Assert.Equal("특강", vm.Columns[0].Cells[2].Value.SubjectText);
+            Assert.Equal(6, clock.ReadCount);
         }
     });
 
@@ -387,7 +576,9 @@ public class VacationRuntimeTests
         var runtime = new ProfileRuntime(new(store), () => { }, _ => { });
         var vm = runtime.Timetable;
         vm.UpdateCurrent(Wednesday, null);
-        Assert.Null(runtime.Restore(Profile(Classes, Link)));
+        var backup = ProfileBackupFile.Export(Profile(Classes, Link));
+        Assert.Null(runtime.Restore(ProfileBackupFile.Import(backup)));
+        Assert.Equal("특강", vm.Columns[0].Cells[2].Value.SubjectText);
         Assert.Equal("보충", vm.Cells[2].Value.SubjectText);
         store.RestoreCheckpoint = stage =>
         {
@@ -399,6 +590,7 @@ public class VacationRuntimeTests
         Assert.Null(runtime.Recover());
         Assert.Same(runtime.Resolve(Wednesday).Vacation, runtime.Vacations.Get(Wednesday));
         Assert.Equal(Classes.VacationId, Assert.Single(runtime.Vacations.Items).VacationId);
+        Assert.Equal("특강", vm.Columns[0].Cells[2].Value.SubjectText);
         Assert.Equal("수(금)", vm.Columns[2].WeekdayText);
         Assert.Equal("보충", vm.Cells[2].Value.SubjectText);
     }

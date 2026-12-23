@@ -1489,27 +1489,37 @@ remain whole-profile operations. [ADR 0022](adr/0022-semester-ownership.md), [ev
 
 [ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md) extends the earlier
 day, week, menu and semester decisions. Core `SemesterSet` owns immutable `VacationPeriod`
-values. `DateSpecificOverride` can name a source weekday instead of storing a day snapshot.
+values. A supplementary week can have immutable `VacationLesson` entries ordered by
+date and period. `DateSpecificOverride` can name a source weekday instead of storing a day snapshot.
 `EffectiveDayResolver.ProjectTimetable` projects one date from the unmodified base week,
 its exception and its vacation. The grid and the direct-edit draft use this same projection,
-including dates outside the viewed week. A source date's own exceptions cannot propagate.
+including dates outside the viewed week. Only the unlinked supplementary weekday receives
+the target date's lessons. Direct days are complete and links read only a weekly source.
 
 `ProfileRuntime.Resolve` reads one active semester. `CurrentStatusRefreshLoop` uses one
-Application Clock snapshot, chooses Vacation only on an empty vacation weekday without
-a timetable exception, and otherwise passes `ActivePeriods` to the status resolver.
+Application Clock snapshot. On vacation weekdays `EffectiveDayConfiguration` filters
+the chosen schedule by the final cells' `IsBlank` values. The original period numbers
+and times survive gaps. Weekends and dates outside vacations retain the full schedule.
+An empty `ActivePeriods` selects Vacation. Otherwise the loop passes the active periods
+to the status resolver.
 The resulting status drives the countdown and slot. Lunch formatting uses the same
-active periods. Midnight changes today's facts without navigating the viewed week.
+active periods and requires both four and five. Midnight changes today's facts without
+navigating the viewed week. When today links to the base week during an empty vacation,
+successful base edits and imports also refresh status after the grid is published.
 
 Desktop `RuntimeVacations` owns the active list. `VacationEditSession` captures its identity
-and the semester ID. Each period keeps its own editable week across weekday and mode
-changes. Add reads the current application date from the refresh loop. Apply passes the
+and the semester ID. Each period keeps its editable week and dated rows across weekday
+and mode changes. Only supplementary drafts validate and publish those rows. Add reads
+the current application date from the refresh loop. Apply passes the
 complete candidate to `TryReplaceAll`. `ProfileSession.SaveVacations` persists the
 whole profile before the runtime publishes, reprojects the viewed week and refreshes today.
 Switch, import, restore and recovery replace active owners before notifying observers.
 The shared menu uses the timetable command target and recovery guard.
 
-`WeeklyTimetableEditor` blocks empty vacation cells, routes supplementary cells to their
-vacation and captures a linked column before detaching it into a direct day on Apply.
+`WeeklyTimetableEditor` blocks cells in empty vacations without a timetable exception.
+For a supplement it captures the dated lesson at that slot or the weekly cell, including
+blank weekly slots. Clearing a dated lesson removes only that entry. A linked column is
+captured before detaching it into a direct day on Apply.
 The date editor checks the captured semester, vacation and date entry before replacement.
 Storage details are in [Persistence](PERSISTENCE.md) and [Backup/Restore](BACKUP-RESTORE.md).
 Native checks have not been performed for this change.

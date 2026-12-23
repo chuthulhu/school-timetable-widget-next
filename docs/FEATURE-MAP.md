@@ -19,7 +19,7 @@ requirements; this page tracks delivery, not approval. Historical progression is
 | Current Status Header/countdown/date/highlight | Shared snapshot, six Core states including Vacation, active periods with exact [start,end) boundaries, no tick-driven geometry changes. [Architecture](ARCHITECTURE.md) |
 | KRISS Application Clock synchronization | IMPLEMENTED / AUTOMATED AND NETWORK VERIFIED; immediate PC fallback, bounded multi-sample NTP, atomic monotonic KST reference, last-good retention, single-flight retry and Windows resume; [policy/evidence](KRISS-TIME-SYNC.md) |
 | Date timetable/period overrides and lunch | Inherited day, live weekday link or direct day, independent period times and global default-OFF lunch. [Overrides](DATE-OVERRIDES.md) |
-| Vacation periods | 일과 › 방학 기간 설정... edits one semester's inclusive ranges. Empty weekdays show 방학 중. Supplementary weeks have their own active count. [Editor and cell behavior](DATE-OVERRIDES.md) |
+| Vacation periods | 일과 › 방학 기간 설정... edits one semester's inclusive ranges, repeating weeks and dated lessons. Vacation weekdays count only nonblank cells and show 방학 중 when none remain. [Editor and cell behavior](DATE-OVERRIDES.md) |
 | Week navigation / date columns / Today indicator | Exactly ±7 days, per-date provenance, browsing independent of actual status, no viewed-week persistence; [Navigation](WEEK-NAVIGATION.md) |
 | Profile persistence / degraded handling | Writer v6, strict v1–v6 readers, exact copy before upgrade, preserve corrupt originals and block writes. [Persistence](PERSISTENCE.md) |
 | Display presets and settings transaction | Four defaults, Time/Date/Weekday/Status typography, format/visibility, live Preview and last-Apply rollback; [Display](DISPLAY-SETTINGS.md) |

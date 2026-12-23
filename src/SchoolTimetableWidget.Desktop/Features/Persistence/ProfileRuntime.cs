@@ -21,7 +21,7 @@ public sealed class ProfileRuntime
         var initial = session.Current;
         Display = new(initial.Display, initial.DisplayPresets, session.SaveDisplay, fonts);
         Display.AllowEditing = () => !session.IsRecoveryRequired;
-        Timetable = new(initial.Timetable, session.SaveTimetable);
+        Timetable = new(initial.Timetable, session.SaveTimetable) { RefreshLinkedDay = refresh };
         Schedule = new(initial.Schedule, session.SaveSchedule);
         Overrides = new(initial.Overrides, session.SaveOverrides);
         Vacations = new(initial.ActiveSemester.Vacations, session.SaveVacations, () =>

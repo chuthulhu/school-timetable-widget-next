@@ -65,15 +65,13 @@
                     <RadioButton x:Name="SupplementChoice" Content="보충 시간표" IsChecked="{Binding UseSupplementary}" Margin="24,0,0,0"/>
                 </StackPanel>
                 <StackPanel x:Name="SupplementPanel" Visibility="{Binding UseSupplementary, Converter={StaticResource VisibleWhenTrue}, FallbackValue=Collapsed}">
+                    <TextBlock x:Name="WeeklyHeading" Text="매주 반복" FontWeight="SemiBold" Margin="0,0,0,8"/>
                     <WrapPanel>
-                        <Label Content="교시 수" Target="{Binding ElementName=PeriodCount}"/>
-                        <ComboBox x:Name="PeriodCount" ItemsSource="{x:Static local:VacationDraft.PeriodCounts}"
-                                  SelectedItem="{Binding ActivePeriodCount}" Width="60" Margin="0,0,12,0"/>
                         <Label Content="요일" Target="{Binding ElementName=Weekday}"/>
                         <ComboBox x:Name="Weekday" ItemsSource="{x:Static dates:WeekdayChoice.All}" DisplayMemberPath="Label"
                                   SelectedValuePath="Day" SelectedValue="{Binding Weekday}" Width="60" Margin="0,0,16,0"/>
                         <Button x:Name="CopyButton" Content="기본 시간표 복사" Click="Copy_Click" Padding="8,5"
-                                ToolTip="월요일부터 금요일까지 보충 시간표 전체를 기본 시간표로 채웁니다."/>
+                                ToolTip="월요일부터 금요일까지 매주 반복할 칸을 기본 시간표로 채웁니다. 특정 날짜 수업은 유지합니다."/>
                     </WrapPanel>
                     <Grid Margin="0,12,0,4">
                         <Grid.ColumnDefinitions>
@@ -97,6 +95,43 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <Separator Margin="0,16,0,12"/>
+                    <TextBlock x:Name="LessonHeading" Text="특정 날짜 수업" FontWeight="SemiBold"/>
+                    <TextBlock Text="같은 교시에 반복 수업이 있으면 해당 날짜에만 이 수업을 표시합니다."
+                               TextWrapping="Wrap" FontSize="13" Margin="0,4,0,12"/>
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="148"/><ColumnDefinition Width="64"/>
+                            <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="날짜"/><TextBlock Grid.Column="1" Text="교시"/>
+                        <TextBlock Grid.Column="2" Text="교과"/><TextBlock Grid.Column="3" Text="반"/>
+                    </Grid>
+                    <ItemsControl x:Name="LessonRows" ItemsSource="{Binding Lessons}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="148"/><ColumnDefinition Width="64"/>
+                                        <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="56"/>
+                                    </Grid.ColumnDefinitions>
+                                    <DatePicker SelectedDate="{Binding Date}" Margin="0,0,8,0" VerticalAlignment="Top"
+                                                AutomationProperties.Name="수업 날짜"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{x:Static local:VacationLessonDraft.PeriodNumbers}"
+                                              SelectedItem="{Binding PeriodNumber}" AutomationProperties.Name="교시"
+                                              Margin="0,0,8,0" VerticalAlignment="Top" MinHeight="32"/>
+                                    <TextBox Grid.Column="2" Style="{StaticResource CellInput}" Margin="0,0,8,0"
+                                             Text="{Binding SubjectText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="교과"/>
+                                    <TextBox Grid.Column="3" Style="{StaticResource CellInput}" Margin="0,0,8,0"
+                                             Text="{Binding ClassText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="반"/>
+                                    <Button Grid.Column="4" Content="삭제" Click="DeleteLesson_Click" VerticalAlignment="Top"
+                                            MinHeight="32" AutomationProperties.Name="수업 삭제"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button x:Name="AddLessonButton" Content="수업 추가" Click="AddLesson_Click" HorizontalAlignment="Left"
+                            Padding="12,5" Margin="0,8,0,0"/>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

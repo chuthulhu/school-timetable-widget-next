@@ -16,7 +16,7 @@ current committed profile. Export never Applies Drafts or saves profile.json.
 
 Included: every ordered semester and the active ID; each semester has 35 SubjectText/ClassText
 cells, seven periods, date overrides including weekday links, and every vacation with its
-name, ID, inclusive dates, supplementary week and active count where applicable. Global lunch, display and user presets
+name, ID, inclusive dates, optional supplementary week and dated lessons. Global lunch, display and user presets
 with stable IDs/names/settings are included.
 Font selection contains source, family and stable identity only. Missing System/Online fonts
 retain identity, show fallback and can be explicitly downloaded later. Restore never downloads.

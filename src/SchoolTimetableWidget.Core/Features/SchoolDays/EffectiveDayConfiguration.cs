@@ -13,19 +13,13 @@ public sealed record EffectiveDayConfiguration
         Schedule = schedule;
         DateOverride = dateOverride;
         Vacation = vacation;
-        var count = vacation?.ActivePeriodCount ?? schedule.Periods.Count;
-        if (dateOverride?.Timetable is { } direct)
+        ActivePeriods = schedule.Periods;
+        if (vacation is not null && date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
         {
-            for (var period = direct.Values.Count; period > count; period--)
-            {
-                var value = direct[period];
-                if (value.SubjectText.Length == 0 && value.ClassText.Length == 0) continue;
-                count = period;
-                break;
-            }
+            var day = (SchoolDay)((int)date.DayOfWeek - 1);
+            ActivePeriods = Array.AsReadOnly(schedule.Periods
+                .Where(p => !timetable[day, p.PeriodNumber].Value.IsBlank).ToArray());
         }
-        ActivePeriods = count == schedule.Periods.Count ? schedule.Periods :
-            Array.AsReadOnly(schedule.Periods.Take(count).ToArray());
     }
     public Guid? SemesterId { get; init; }
     public DateOnly Date { get; }
@@ -33,7 +27,7 @@ public sealed record EffectiveDayConfiguration
     public PeriodSchedule Schedule { get; }
     public DateSpecificOverride? DateOverride { get; }
     public VacationPeriod? Vacation { get; }
-    public bool IsVacationDay => Vacation is { IsEmpty: true } && DateOverride?.HasTimetable != true;
+    public bool IsVacationDay => ActivePeriods.Count == 0;
     public IReadOnlyList<PeriodDefinition> ActivePeriods { get; }
 }
 
@@ -74,7 +68,11 @@ public static class EffectiveDayResolver
         else if (dateOverride?.TimetableSourceDay is { } linked)
             day = DayTimetable.FromBase(vacation?.Supplementary ?? baseTimetable, linked);
         else if (vacation?.Supplementary is { } supplementary)
+        {
             day = DayTimetable.FromBase(supplementary, target);
+            foreach (var lesson in vacation.Lessons)
+                if (lesson.Date == date) day = day.WithCell(lesson.PeriodNumber, lesson.Value);
+        }
         else if (vacation is not null)
             day = new(Enumerable.Repeat(new TimetableCellValue("", ""), WeeklyTimetable.PeriodCount));
         else return baseTimetable;

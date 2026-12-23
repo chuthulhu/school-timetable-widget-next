@@ -20,7 +20,8 @@ public class ProfileV6Tests
         return profile.ReplaceSemester(semester.WithOverrides([.. semester.Overrides, linked]).WithVacations(
         [
             new(Guid.NewGuid(), "겨울방학", new(2026, 12, 31), new(2027, 1, 3), null, null),
-            new(Guid.NewGuid(), "보충", new(2027, 1, 4), new(2027, 2, 28), week, 4)
+            new(Guid.NewGuid(), "보충", new(2027, 1, 4), new(2027, 2, 28), week,
+                [new(new(2027, 1, 5), 3, new(" 특강\n물리 ", " 2반 "))])
         ]));
     }
 
@@ -34,9 +35,16 @@ public class ProfileV6Tests
         var semesters = document["profile"]!["semesterSets"]!;
         var vacations = semesters[0]!["vacations"]!;
         Assert.Empty(semesters[1]!["vacations"]!.AsArray());
-        Assert.Equal(new[] { "vacationId", "name", "startDate", "endDate", "activePeriodCount", "timetable" },
-            vacations[0]!.AsObject().Select(p => p.Key));
-        Assert.Null(vacations[0]!["activePeriodCount"]);
+        foreach (var vacation in vacations.AsArray())
+            Assert.Equal(new[] { "vacationId", "name", "startDate", "endDate", "timetable", "lessons" },
+                vacation!.AsObject().Select(p => p.Key));
+        Assert.Empty(vacations[0]!["lessons"]!.AsArray());
+        var lesson = Assert.Single(vacations[1]!["lessons"]!.AsArray())!;
+        Assert.Equal(new[] { "date", "periodNumber", "subjectText", "classText" }, lesson.AsObject().Select(p => p.Key));
+        Assert.Equal("2027-01-05", (string?)lesson["date"]);
+        Assert.Equal(3, lesson["periodNumber"]!.GetValue<int>());
+        Assert.Equal(" 특강\n물리 ", (string?)lesson["subjectText"]);
+        Assert.Equal(" 2반 ", (string?)lesson["classText"]);
         Assert.Null(vacations[0]!["timetable"]);
         Assert.Equal("2026-12-31", (string?)vacations[0]!["startDate"]);
         Assert.Equal("2027-02-28", (string?)vacations[1]!["endDate"]);
@@ -52,7 +60,10 @@ public class ProfileV6Tests
         {
             Assert.Equal(bytes, ProfileJson.Serialize(loaded));
             Assert.Equal(original.ActiveSemester.Vacations[1].VacationId, loaded.ActiveSemester.Vacations[1].VacationId);
-            Assert.Equal(4, loaded.ActiveSemester.Vacations[1].ActivePeriodCount);
+            var restored = Assert.Single(loaded.ActiveSemester.Vacations[1].Lessons);
+            Assert.Equal(new DateOnly(2027, 1, 5), restored.Date);
+            Assert.Equal(3, restored.PeriodNumber);
+            Assert.Equal(new(" 특강\n물리 ", " 2반 "), restored.Value);
             Assert.Equal(new TimetableCellValue(" 보충\n물리 ", " 2반 "),
                 loaded.ActiveSemester.Vacations[1].Supplementary![SchoolDay.Friday, 4].Value);
             Assert.Equal(SchoolDay.Friday, loaded.Overrides[^1].TimetableSourceDay);
@@ -115,9 +126,12 @@ public class ProfileV6Tests
     [Theory]
     [InlineData("both")] [InlineData("sourceMissing")] [InlineData("numericSource")] [InlineData("lowercase")]
     [InlineData("overlap")] [InlineData("reversed")] [InlineData("extra")] [InlineData("duplicateId")]
-    [InlineData("tooMany")] [InlineData("zero")] [InlineData("missingWeek")] [InlineData("missingCount")]
+    [InlineData("tooMany")] [InlineData("zero")] [InlineData("missingWeek")] [InlineData("nullLessons")]
     [InlineData("nullCell")] [InlineData("nullEntry")] [InlineData("incompleteWeek")] [InlineData("missingVacations")]
-    [InlineData("missingNullableCount")] [InlineData("missingNullableWeek")]
+    [InlineData("missingLessons")] [InlineData("missingNullableWeek")] [InlineData("obsoleteCount")]
+    [InlineData("nullLesson")] [InlineData("lessonObject")] [InlineData("missingDate")] [InlineData("badDate")]
+    [InlineData("missingPeriod")] [InlineData("missingSubject")] [InlineData("missingClass")] [InlineData("nullText")]
+    [InlineData("duplicateLesson")] [InlineData("extraField")] [InlineData("weekend")] [InlineData("outside")] [InlineData("blank")]
     [InlineData("v5vacations")] [InlineData("v5source")]
     public void InvalidDataBlocksWritesAndPreservesOriginal(string kind)
     {
@@ -127,6 +141,8 @@ public class ProfileV6Tests
         var semester = semesters[0]!;
         var overrides = semester["dateOverrides"]!.AsArray();
         var vacations = semester["vacations"];
+        var lessons = vacations?[1]?["lessons"]?.AsArray();
+        var lesson = lessons?[0]?.AsObject();
         switch (kind)
         {
             case "both": overrides[0]!["timetableSourceDay"] = "Friday"; break;
@@ -137,15 +153,29 @@ public class ProfileV6Tests
             case "reversed": vacations![0]!["startDate"] = "2027-01-04"; break;
             case "extra": vacations![0]!["unexpected"] = true; break;
             case "duplicateId": vacations![1]!["vacationId"] = vacations[0]!["vacationId"]!.DeepClone(); break;
-            case "tooMany": vacations![1]!["activePeriodCount"] = WeeklyTimetable.PeriodCount + 1; break;
-            case "zero": vacations![1]!["activePeriodCount"] = 0; break;
+            case "tooMany": lesson!["periodNumber"] = WeeklyTimetable.PeriodCount + 1; break;
+            case "zero": lesson!["periodNumber"] = 0; break;
             case "missingWeek": vacations![1]!["timetable"] = null; break;
-            case "missingCount": vacations![1]!["activePeriodCount"] = null; break;
+            case "nullLessons": vacations![1]!["lessons"] = null; break;
+            case "obsoleteCount": vacations![1]!["activePeriodCount"] = 4; break;
+            case "nullLesson": lessons![0] = null; break;
+            case "lessonObject": vacations![1]!["lessons"] = new JsonObject(); break;
+            case "missingDate": lesson!.Remove("date"); break;
+            case "badDate": lesson!["date"] = "2027-02-30"; break;
+            case "missingPeriod": lesson!.Remove("periodNumber"); break;
+            case "missingSubject": lesson!.Remove("subjectText"); break;
+            case "missingClass": lesson!.Remove("classText"); break;
+            case "nullText": lesson!["classText"] = null; break;
+            case "duplicateLesson": lessons!.Add(lesson!.DeepClone()); break;
+            case "extraField": lesson!["extra"] = true; break;
+            case "weekend": lesson!["date"] = "2027-01-09"; break;
+            case "outside": lesson!["date"] = "2027-03-01"; break;
+            case "blank": lesson!["subjectText"] = ""; lesson["classText"] = ""; break;
             case "nullCell": vacations![1]!["timetable"]![0] = null; break;
             case "nullEntry": vacations![0] = null; break;
             case "incompleteWeek": vacations![1]!["timetable"]!.AsArray().RemoveAt(0); break;
             case "missingVacations": semesters[1]!.AsObject().Remove("vacations"); break;
-            case "missingNullableCount": vacations![0]!.AsObject().Remove("activePeriodCount"); break;
+            case "missingLessons": vacations![0]!.AsObject().Remove("lessons"); break;
             case "missingNullableWeek": vacations![0]!.AsObject().Remove("timetable"); break;
             case "v5vacations": semester["vacations"] = new JsonArray(); break;
             case "v5source": overrides[0]!["timetableSourceDay"] = null; break;

@@ -98,12 +98,20 @@ public static class ProfileJson
             Vacations.Select(v => v is null ? throw new JsonException("Null vacation.") : v.ToDomain()));
     }
     private sealed record VacationDto(string VacationId, string Name, DateOnly StartDate, DateOnly EndDate,
-        int? ActivePeriodCount, Cell[]? Timetable)
+        Cell[]? Timetable, LessonDto[] Lessons)
     {
         public static VacationDto From(VacationPeriod value) => new(value.VacationId.ToString("D"), value.Name,
-            value.Start, value.End, value.ActivePeriodCount, value.Supplementary?.Cells.Select(Cell.From).ToArray());
+            value.Start, value.End, value.Supplementary?.Cells.Select(Cell.From).ToArray(),
+            value.Lessons.Select(LessonDto.From).ToArray());
         public VacationPeriod ToDomain() => new(ParseId(VacationId), Name, StartDate, EndDate,
-            Timetable is null ? null : ReadWeek(Timetable), ActivePeriodCount);
+            Timetable is null ? null : ReadWeek(Timetable),
+            Lessons.Select(row => row is null ? throw new JsonException("Null lesson.") : row.ToDomain()));
+    }
+    private sealed record LessonDto(DateOnly Date, int PeriodNumber, string SubjectText, string ClassText)
+    {
+        public static LessonDto From(VacationLesson lesson) =>
+            new(lesson.Date, lesson.PeriodNumber, lesson.Value.SubjectText, lesson.Value.ClassText);
+        public VacationLesson ToDomain() => new(Date, PeriodNumber, new(SubjectText, ClassText));
     }
     private sealed record OverrideV6(string Date, Cell[]? Timetable, Period[]? PeriodSchedule, string? TimetableSourceDay)
     {

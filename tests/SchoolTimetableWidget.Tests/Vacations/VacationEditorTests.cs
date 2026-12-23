@@ -52,7 +52,7 @@ public class VacationEditorTests
         Assert.Equal(Winter.VacationId, target.Items[0].VacationId);
         Assert.Equal("봄", target.Items[1].Name);
         Assert.True(target.Items[1].IsEmpty);
-        Assert.Null(target.Items[1].ActivePeriodCount);
+        Assert.Empty(target.Items[1].Lessons);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class VacationEditorTests
     }
 
     [Fact]
-    public void FailedSaveKeepsSupplementAndCountForRetryThenEmptyDropsBoth()
+    public void FailedSaveKeepsWeekAndLessonsForRetryThenEmptyDropsBothWithoutValidatingHiddenRows()
     {
         var fail = true;
         var refreshes = 0;
@@ -85,7 +85,9 @@ public class VacationEditorTests
         var session = new VacationEditSession(target, week, () => Today);
         var draft = session.Selected!;
         draft.UseSupplementary = true;
-        draft.ActivePeriodCount = 4;
+        draft.AddLesson();
+        draft.Lessons[0].PeriodNumber = 4;
+        draft.Lessons[0].ClassText = " 1반 ";
         draft.Rows[0].SubjectText = " 보충\n수업 ";
         Assert.False(session.TryApply());
         Assert.Equal("저장하지 못했습니다.", session.ErrorText);
@@ -93,18 +95,93 @@ public class VacationEditorTests
         Assert.Equal(0, refreshes);
         Assert.False(session.IsClosed);
         Assert.Equal(" 보충\n수업 ", draft.Rows[0].SubjectText);
+        Assert.Equal(" 1반 ", Assert.Single(draft.Lessons).ClassText);
         fail = false;
         Assert.True(session.TryApply());
         Assert.Equal(1, refreshes);
         var saved = Assert.Single(target.Items);
-        Assert.Equal(4, saved.ActivePeriodCount);
+        Assert.Equal(4, Assert.Single(saved.Lessons).PeriodNumber);
+        Assert.Equal(new("", " 1반 "), saved.Lessons[0].Value);
         Assert.Equal(" 보충\n수업 ", saved.Supplementary![SchoolDay.Monday, 1].Value.SubjectText);
         var reopen = new VacationEditSession(target, week, () => Today);
         Assert.Equal(" 보충\n수업 ", reopen.Selected!.Rows[0].SubjectText);
+        var row = Assert.Single(reopen.Selected.Lessons);
+        Assert.Equal(" 1반 ", row.ClassText);
+        Assert.Equal(4, row.PeriodNumber);
+        row.Date = null;
         reopen.Selected.IsEmpty = true;
         Assert.True(reopen.TryApply());
         Assert.Null(Assert.Single(target.Items).Supplementary);
-        Assert.Null(target.Items[0].ActivePeriodCount);
+        Assert.Empty(target.Items[0].Lessons);
+    }
+
+    [Fact]
+    public void AddingCopiesWeekendOrMissingDateAndCapsPeriodWithoutCorrectingTheDraft()
+    {
+        var session = new VacationEditSession(new RuntimeVacations([Winter]), DayFixtures.Week(), () => Today);
+        var draft = session.Selected!;
+        draft.UseSupplementary = true;
+        draft.Start = null;
+        draft.AddLesson();
+        var first = Assert.Single(draft.Lessons);
+        Assert.Null(first.Date);
+        Assert.Equal(1, first.PeriodNumber);
+        draft.Start = Winter.End.ToDateTime(TimeOnly.MinValue);
+        draft.Lessons.Clear();
+        draft.AddLesson();
+        first = Assert.Single(draft.Lessons);
+        Assert.Equal(draft.Start, first.Date);
+        first.PeriodNumber = WeeklyTimetable.PeriodCount;
+        draft.AddLesson();
+        Assert.Equal(first.Date, draft.Lessons[1].Date);
+        Assert.Equal(WeeklyTimetable.PeriodCount, draft.Lessons[1].PeriodNumber);
+        draft.Lessons[1].Date = null;
+        draft.Lessons[1].PeriodNumber = 2;
+        draft.AddLesson();
+        Assert.Null(draft.Lessons[2].Date);
+        Assert.Equal(3, draft.Lessons[2].PeriodNumber);
+    }
+
+    [Theory]
+    [InlineData("missing")] [InlineData("weekend")] [InlineData("duplicate")] [InlineData("blank")]
+    [InlineData("zero")] [InlineData("tooMany")] [InlineData("shortened")]
+    public void InvalidLessonSelectsItsVacationAndNamesItsSlotUntilCorrected(string kind)
+    {
+        var date = new DateOnly(2027, 1, 5);
+        var vacation = Winter.WithSupplementary(WeeklyTimetable.Empty()).WithLessons(
+            [new(Today, 3, new("첫날", "")), new(date, 3, new("특강", ""))]);
+        var writes = 0;
+        var target = new RuntimeVacations([vacation], _ => { writes++; return null; });
+        var session = new VacationEditSession(target, DayFixtures.Week(), () => Winter.End.AddDays(1));
+        var draft = session.Selected!;
+        var row = draft.Lessons[1];
+        switch (kind)
+        {
+            case "missing": row.Date = null; break;
+            case "weekend": row.Date = draft.End; break;
+            case "duplicate": row.Date = draft.Start; break;
+            case "blank": row.SubjectText = ""; break;
+            case "zero": row.PeriodNumber = 0; break;
+            case "tooMany": row.PeriodNumber = WeeklyTimetable.PeriodCount + 1; break;
+            case "shortened": draft.End = date.AddDays(-1).ToDateTime(TimeOnly.MinValue); break;
+        }
+        session.Add();
+        Assert.False(session.TryApply());
+        Assert.Same(draft, session.Selected);
+        Assert.Same(row, draft.Lessons[1]);
+        Assert.Contains("겨울", session.ErrorText);
+        Assert.Contains($"{row.PeriodNumber}교시", session.ErrorText);
+        Assert.Contains(row.Date is { } day ? FormattableString.Invariant($"{day:yyyy-MM-dd}") : "날짜를 선택", session.ErrorText);
+        Assert.False(session.IsClosed);
+        Assert.Same(vacation, Assert.Single(target.Items));
+        Assert.Equal(0, writes);
+        draft.End = Winter.End.ToDateTime(TimeOnly.MinValue);
+        row.Date = date.ToDateTime(TimeOnly.MinValue);
+        row.PeriodNumber = 3;
+        row.SubjectText = "수정";
+        Assert.True(session.TryApply());
+        Assert.Equal("수정", target.Items[0].Lessons[1].Value.SubjectText);
+        Assert.Equal(1, writes);
     }
 
     [Theory]
@@ -207,9 +284,13 @@ public class VacationEditorTests
         ((RadioButton)window.FindName("SupplementChoice")).SetCurrentValue(ToggleButton.IsCheckedProperty, true);
         Drain(window);
         Assert.Equal(Visibility.Visible, panel.Visibility);
-        var count = (ComboBox)window.FindName("PeriodCount");
-        Assert.Equal(Enumerable.Range(1, WeeklyTimetable.PeriodCount), count.Items.Cast<int>());
-        count.SelectedItem = 4;
+        Assert.Null(window.FindName("PeriodCount"));
+        Assert.Equal("매주 반복", ((TextBlock)window.FindName("WeeklyHeading")).Text);
+        Assert.Equal("특정 날짜 수업", ((TextBlock)window.FindName("LessonHeading")).Text);
+        Assert.Equal("수업 추가", ((Button)window.FindName("AddLessonButton")).Content);
+        Click(window, "AddLessonButton"); Drain(window);
+        var lessons = (ItemsControl)window.FindName("LessonRows");
+        Assert.Single(lessons.Items.Cast<object>());
         Click(window, "CopyButton");
         var days = (ComboBox)window.FindName("Weekday");
         Assert.Equal(WeeklyTimetable.DayCount, days.Items.Count);
@@ -218,6 +299,26 @@ public class VacationEditorTests
         Assert.Equal(WeeklyTimetable.PeriodCount, rows.Items.Count);
         var root = (FrameworkElement)window.Content;
         root.Measure(new Size(800, 680)); root.Arrange(new Rect(0, 0, 800, 680)); root.UpdateLayout(); Drain(window);
+        var lesson = (Grid)VisualTreeHelper.GetChild(lessons.ItemContainerGenerator.ContainerFromIndex(0), 0);
+        var period = Assert.Single(lesson.Children.OfType<ComboBox>());
+        Assert.Equal(Enumerable.Range(1, WeeklyTimetable.PeriodCount), period.Items.Cast<int>());
+        Assert.Equal(1, period.SelectedItem);
+        var date = Assert.Single(lesson.Children.OfType<DatePicker>());
+        Assert.Equal(session.Selected!.Start, date.SelectedDate);
+        var nextDay = Winter.End.AddDays(2);
+        ((DatePicker)window.FindName("EndInput")).SelectedDate = nextDay.ToDateTime(TimeOnly.MinValue);
+        date.SelectedDate = nextDay.ToDateTime(TimeOnly.MinValue);
+        period.SelectedItem = 4;
+        var lessonFields = lesson.Children.OfType<TextBox>().ToArray();
+        lessonFields[0].Text = "특강"; lessonFields[1].Text = " 3반 "; Drain(window);
+        Click(window, "AddLessonButton"); Drain(window);
+        root.UpdateLayout();
+        Assert.Equal(5, session.Selected.Lessons[1].PeriodNumber);
+        Assert.Equal(date.SelectedDate, session.Selected.Lessons[1].Date);
+        var second = (Grid)VisualTreeHelper.GetChild(lessons.ItemContainerGenerator.ContainerFromIndex(1), 0);
+        Assert.Single(second.Children.OfType<Button>()).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Drain(window);
+        Assert.Single(session.Selected.Lessons);
         var first = rows.ItemContainerGenerator.ContainerFromIndex(0);
         var fields = ((Grid)VisualTreeHelper.GetChild(first, 0)).Children.OfType<TextBox>().ToArray();
         Assert.Equal(2, fields.Length);
@@ -232,17 +333,23 @@ public class VacationEditorTests
         list.SelectedIndex = 0; Drain(window);
         Assert.Equal("겨울", session.Selected!.Name);
         list.SelectedIndex = 1; Drain(window);
-        Assert.Equal(4, count.SelectedItem);
+        Assert.Equal(4, Assert.Single(session.Selected!.Lessons).PeriodNumber);
         Assert.Equal((int)SchoolDay.Tuesday, days.SelectedIndex);
         Assert.Equal("봄방학", session.Selected!.Name);
         ((RadioButton)window.FindName("SupplementChoice")).SetCurrentValue(ToggleButton.IsCheckedProperty, true);
         Drain(window);
+        root.UpdateLayout();
+        var restored = (Grid)VisualTreeHelper.GetChild(lessons.ItemContainerGenerator.ContainerFromIndex(0), 0);
+        Assert.Equal(4, Assert.Single(restored.Children.OfType<ComboBox>()).SelectedItem);
+        Assert.Equal(nextDay.ToDateTime(TimeOnly.MinValue), Assert.Single(restored.Children.OfType<DatePicker>()).SelectedDate);
         Assert.Same(Winter, Assert.Single(target.Items));
         Click(window, "ApplyButton");
         Assert.True(session.IsApplied);
         var saved = target.Items[1];
         Assert.Equal("봄방학", saved.Name);
-        Assert.Equal(4, saved.ActivePeriodCount);
+        Assert.Equal(4, Assert.Single(saved.Lessons).PeriodNumber);
+        Assert.Equal(nextDay, saved.Lessons[0].Date);
+        Assert.Equal(new("특강", " 3반 "), saved.Lessons[0].Value);
         Assert.Equal(new("물리", " 2반 "), saved.Supplementary![SchoolDay.Friday, 1].Value);
         Assert.Equal(week[SchoolDay.Monday, 1].Value, saved.Supplementary[SchoolDay.Monday, 1].Value);
         Assert.Equal("Friday-1", week[SchoolDay.Friday, 1].Value.SubjectText);
