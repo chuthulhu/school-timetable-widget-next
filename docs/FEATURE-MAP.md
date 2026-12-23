@@ -36,7 +36,7 @@ requirements; this page tracks delivery, not approval. Historical progression is
 | Built-in color themes | Six themes (기본, 이전 앱 내 설정, 슬레이트/파랑 밝음·어두움) load colors and opacities into the Draft; no theme identity stored; [ADR 0028](adr/0028-display-color-themes.md). Native verification pending |
 | Data interchange processing/transaction foundation | Raw legacy timetable/time conversion, strict .stwshare v1, selective Base replacement and bounded/atomic file I/O; **UI not connected**; [Data interchange](DATA-INTERCHANGE.md) |
 
-Latest recorded full Windows suite: 1,294 passed at `5f90852` (laptop run on 2026-10-19).
+Latest recorded full Windows suite: 1,404 passed at `de0ba5c` (GitHub Actions run on 2026-12-01).
 CI evidence for main is recorded in [Continuity](CONTINUITY.md). Native approvals cover only scenarios documented in the
 linked evidence. “Implemented” does not imply release readiness or all native paths verified.
 Profile schema v1–v4 in older milestone records describes prior writers, not the current writer.

@@ -45,7 +45,7 @@ dotnet test --no-build
 
 새 PC 준비, 선택적 bootstrap, 격리된 TEMP profile 실행과 정상 실행 방법은
 [Development](docs/DEVELOPMENT.md)를 읽으세요.
-현재 자동 검증은 **Windows 1,263 tests, Linux Core 299 tests, 실패/skip 0**이며,
+최근 main 자동 검증(2026-12-01, `de0ba5c`)은 **Windows 1,404 tests, Linux Core 304 tests, 실패/skip 0**이며,
 Windows build warning/error 0, 격리된 bootstrap 검증 18개 통과입니다.
 검증 commit과 증거 한계는 [Continuity](docs/CONTINUITY.md)에 기록합니다.
 
