@@ -38,7 +38,7 @@ public class ProfileStorageTests
             Assert.Equal(lunch, ProfileJson.Deserialize(bytes).ShowLunch);
             Assert.False(bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble));
             var parsed = JsonNode.Parse(bytes)!;
-            Assert.Equal(5, (int)parsed["schemaVersion"]!);
+            Assert.Equal(6, (int)parsed["schemaVersion"]!);
             Assert.Equal("2026-09-07", (string?)parsed["profile"]!["semesterSets"]![0]!["dateOverrides"]![0]!["date"]);
             Assert.Equal("09:00:00.0000123", (string?)parsed["profile"]!["semesterSets"]![0]!["periodSchedule"]![0]!["start"]);
             Assert.Equal(new[] { "schemaVersion", "profile" }, parsed.AsObject().Select(p => p.Key));
@@ -125,7 +125,7 @@ public class ProfileStorageTests
             yield return [name, document.ToJsonString(), ProfileLoadState.Invalid];
         }
         var future = JsonNode.Parse(ProfileJson.Serialize(Sample()))!;
-        future["schemaVersion"] = 6;
+        future["schemaVersion"] = future["schemaVersion"]!.GetValue<int>() + 1;
         yield return ["future version", future.ToJsonString(), ProfileLoadState.Unsupported];
     }
 

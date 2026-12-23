@@ -13,4 +13,5 @@ public sealed record TimetableCellValue
 
     public string SubjectText { get; }
     public string ClassText { get; }
+    public bool IsBlank => SubjectText.Length == 0 && ClassText.Length == 0;
 }

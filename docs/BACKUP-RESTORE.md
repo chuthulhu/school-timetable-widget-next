@@ -1,30 +1,34 @@
 # Full profile backup / restore
 
-Status: **AUTOMATED VERIFIED — USER NATIVE UX APPROVED** (2026-09-15).
+The original backup workflow received user native UX approval on 2026-09-15.
+Native checks have not been performed for the 2026-12-23 profile v6 change.
 Authority: Full Profile Backup / Restore, Recovery Required, and Degraded-Origin Restore Failure
 Policy approvals. [ADR 0018](adr/0018-profile-backup-recovery-required.md).
 Start: main, HEAD/origin/main `10c3413de5a0676d8d059abc9e1c6e85e78a52da`, clean.
 The start SHA and dated verification below are historical; implementation landed in acf911c.
-Current all-semester support is recorded at the end of this document.
+The current format follows [ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md).
 
 ## User and file contract
 
-`.stwbackup` contains `backupFileVersion: 1`, independently of contained `profileSchemaVersion: 5`
+`.stwbackup` contains `backupFileVersion: 1`, independently of contained `profileSchemaVersion: 6`
 and `.stwpreset` version 1. Preset files share one display design; full backups preserve the
 current committed profile. Export never Applies Drafts or saves profile.json.
 
 Included: every ordered semester and the active ID; each semester has 35 SubjectText/ClassText
-cells, seven periods and independent date overrides. Global lunch, display and user presets
+cells, seven periods, date overrides including weekday links, and every vacation with its
+name, ID, inclusive dates, optional supplementary week and dated lessons. Global lunch, display and user presets
 with stable IDs/names/settings are included.
 Font selection contains source, family and stable identity only. Missing System/Online fonts
 retain identity, show fallback and can be explicitly downloaded later. Restore never downloads.
 Excluded: current time/status/countdown/highlight, viewed week, machine/account/cache paths,
 font binaries and transient data. User-entered text is preserved exactly, not scrubbed.
 
-The external input/output bound is 4 MiB. Full validation uses the strict embedded-profile v4/v5 readers:
-malformed/missing/duplicate/unknown fields, invalid schedules/dates/display/fonts/libraries or
-dangling references reject the entire candidate. Loaded native v1–v4 profiles can be exported as current v5 backups without rewriting profile.json.
-Backup import accepts envelope v1 with embedded schema v4 or v5 only. No legacy backup importer or selective merge.
+The external input/output bound is 4 MiB. Import accepts envelope v1 with embedded profile
+v4, v5 or v6. The strict reader for that version rejects the whole candidate on malformed,
+missing, duplicate or unknown fields, invalid values or dangling references. A v4 backup
+loads into 기본 학기. A v5 backup retains its semesters. Both start without vacations or links.
+Export from any supported profile writes embedded v6 without rewriting profile.json.
+There is no legacy backup importer or selective merge.
 
 Export writes a unique same-directory temporary file, flushes/closes and moves over the chosen
 destination. Active app-owned profile/recovery/cache destinations are protected. Restore reads
@@ -37,7 +41,10 @@ Windows Save/Open dialogs use the dedicated extension and distinct Korean names.
 ProfileBackupActions owns dialogs/confirmation, ProfileSession gates commitment,
 JsonProfileStore owns durable replacement/recovery, and ProfileRuntime updates existing feature
 owners before notifications. A modal/draft guard prevents restore alongside editing. The viewed
-week remains unchanged; timetable, schedule, overrides, lunch, display/library and status refresh.
+week remains unchanged. Timetable, schedule, overrides, vacations, lunch, display/library and status refresh.
+The pre-restore snapshot, whole rollback and explicit recovery cover all semesters and their
+links and vacations. [First-write protection](PERSISTENCE.md) also applies when restore
+replaces a valid older profile.
 The app has no new global state framework, legacy import, failed-candidate history or timer.
 
 Normal restore first secures one validated `profile.pre-restore.json`. A small
@@ -165,5 +172,5 @@ excluded. The 4 MiB backup bound and standalone .stwpreset contract remain uncha
 [Foundation](TEACHER-PROFILE-GROUP-FOUNDATION.md) requires future Full Profile Backup, once
 multi-teacher support is implemented, to include all profiles, groups and semester-specific
 teacher timetable data alongside other portable inputs. Schema/backup compatibility belongs
-to that future migration milestone. Current .stwbackup v1, embedded profile v5 exports,
-v4/v5 reads, whole-profile recovery and machine-local exclusions remain unchanged.
+to that future migration milestone. The foundation left whole-profile recovery and
+machine-local exclusions unchanged.

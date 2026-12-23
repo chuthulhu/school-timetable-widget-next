@@ -1,6 +1,6 @@
 # Project continuity
 
-Tool-independent handoff entry point. Snapshot date: 2026-11-05.
+Tool-independent handoff entry point. Snapshot date: 2026-12-23.
 Read this after [README](../README.md), then follow [Development](DEVELOPMENT.md).
 This repository contains the implementation and authoritative project documentation.
 
@@ -22,6 +22,34 @@ not an implementation template. AI conversations, session memory and private not
 not authoritative and are not needed to build or resume development.
 
 ## Verified implementation baseline
+
+### Vacation periods and weekday substitution — 2026-12-23
+
+The user approved the [design](superpowers/specs/2026-12-23-vacation-weekday-substitution-design.md).
+[ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md) records the decision.
+일과 › 날짜별 예외 설정... offers a live weekday link or a direct day alongside the default.
+일과 › 방학 기간 설정... edits inclusive empty or supplementary periods in one draft.
+Task 6 adds 매주 반복 and 특정 날짜 수업. A dated lesson replaces just its own slot.
+On vacation weekdays only nonblank resolved cells count, including direct and linked days.
+An empty result shows 방학 중. The unshipped v6 format now requires a `lessons` array
+for each vacation and no longer stores a period count.
+The active semester owns both features. See [date and cell behavior](DATE-OVERRIDES.md).
+
+[Profile v6](PERSISTENCE.md) reads v1–v6 and preserves the original bytes before upgrading
+on write. [Backup v1](BACKUP-RESTORE.md) exports embedded v6 and reads v4–v6.
+
+Task 6 verification on Windows used repository-local temporary data and unshown WPF objects.
+
+- `dotnet build SchoolTimetableWidget.sln --no-restore -p:UseSharedCompilation=false`
+  finished with **0 warnings, 0 errors**.
+- `dotnet test SchoolTimetableWidget.sln --no-restore --no-build` passed **1,538 tests,
+  0 failed, 0 skipped**. The focused vacation, v6 and date editor run passed 141 tests.
+- The Core-only suite (`CoreOnlyTests=true`), run on Windows in a separate copy, passed
+  **322 tests, 0 failed, 0 skipped**. Linux Core-only results come from CI and are not
+  recorded here.
+
+The app was not launched. **Native checks have not been performed for this change**,
+including actual menu and date entry, Esc, title-bar X, IME and DPI.
 
 ### Color adjustment hue bar fix — 2026-11-05
 
@@ -355,8 +383,9 @@ The platform project registry pins the subsequently verified/pushed handoff revi
 | 35 independent Mon–Fri × seven cells, lossless Subject/Class text | Core Features/Timetable; [editing](TIMETABLE-EDITING-FOUNDATION.md) |
 | School/Canonical bulk input, strict parsing, preview, atomic Apply, template copy | Core/Desktop Features/TimetableImport; [bulk input](TIMETABLE-BULK-INPUT.md). Captured active-semester Base target only |
 | Editable complete seven-period schedule | Core Features/Periods and Desktop Features/PeriodScheduleEditing; [period editing](PERIOD-SCHEDULE-EDITING.md) |
-| Current Status Header, five states, countdown, date-aware highlight | Core/Desktop Features/CurrentStatus and Core Time; one shared Application Clock snapshot per refresh; initial PC fallback then KRISS-derived KST, [sync](KRISS-TIME-SYNC.md) |
+| Current Status Header, six states, countdown, date-aware highlight | Core/Desktop Features/CurrentStatus and Core Time; one shared Application Clock snapshot per refresh; initial PC fallback then KRISS-derived KST, [sync](KRISS-TIME-SYNC.md) |
 | Independent date timetable and date period overrides, optional lunch | Core Features/SchoolDays, Desktop Features/DateOverrides; [date overrides](DATE-OVERRIDES.md) |
+| Vacation periods and weekday links | Core Features/SchoolDays and Features/Semesters, Desktop Features/Vacations, Features/DateOverrides and Features/Timetable. [ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md) |
 | Previous/next week and independent per-date columns | Desktop Features/Timetable; [week navigation](WEEK-NAVIGATION.md). Actual status remains tied to today |
 | Display customization and named user presets | Desktop Features/DisplaySettings; [display settings](DISPLAY-SETTINGS.md). Preview/Apply/OK/Cancel and stable preset IDs; table typography/opacity ([ADR 0026](adr/0026-widget-appearance-and-window-interaction.md)) eight RGB colors ([ADR 0027](adr/0027-display-colors.md)) and built-in themes ([ADR 0028](adr/0028-display-color-themes.md)) |
 | Bundled/system/online fonts | Features/Fonts, Infrastructure/Fonts and Windows/FontLibrary; [catalog/licenses](FONT-CATALOG.md). Explicit download, local rendering, safe fallback |
@@ -378,7 +407,7 @@ Windows; explicit CoreOnlyTests mode runs the selected pure tests on Linux.
 
 | Boundary | Owned data |
 | --- | --- |
-| Portable profile | Ordered Semester Sets, stable semester IDs/names and active ID; each semester's base timetable, base schedule and independent date overrides; global display settings, user presets/font identities, global lunch option |
+| Portable profile | Ordered Semester Sets, stable semester IDs/names and active ID. Each semester owns a base timetable, base schedule, date overrides including weekday links, and vacations. Display settings, user presets/font identities and lunch are global. |
 | Machine-local convenience | Preferred window placement/size, tray notice receipt, Windows autostart OS registration, downloaded font cache |
 | Local recovery evidence | Pre-restore snapshot, preserved corrupt original and recovery-required marker; safety material, never a disposable cache |
 | Derived/runtime only | Current time/status/countdown/highlight, effective projections, viewed week, hidden tray state, applied geometry, Draft/Preview and font availability |
@@ -415,11 +444,11 @@ See [Persistence](PERSISTENCE.md), [ADR 0019](adr/0019-machine-local-window-plac
 ProfileId/GroupId, many-to-many ProfileId references and logical teacher timetable ownership
 by (ProfileId, SemesterId). School/semester schedules should not be duplicated per teacher.
 
-The current product is still implicit single-teacher. Semester Sets remain completed;
-profile v5, backup v1, ActiveSemester semantics and all user-visible behavior are unchanged.
+The current product is still implicit single-teacher. This foundation left Semester Sets,
+backup v1 and ActiveSemester semantics unchanged.
 Physical nesting, selection hierarchy/UX, global versus per-profile active semester and
 future migration/backup compatibility remain deferred. No implementation authorization,
-schema v6, migration code or speculative types are introduced by this foundation.
+teacher schema, migration code or speculative types are introduced by this foundation.
 
 Foundation verification (2026-09-29): `dotnet restore`, `dotnet build --no-restore` and
 `dotnet test --no-build --logger "console;verbosity=normal"` exited 0; 1,083 passed,

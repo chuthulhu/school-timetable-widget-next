@@ -27,7 +27,7 @@ public static class CurrentStatusHeaderFormatter
         var requiresCountdown = status.Kind switch
         {
             CurrentStatusKind.BeforeFirstPeriod or CurrentStatusKind.InPeriod or CurrentStatusKind.Break => true,
-            CurrentStatusKind.AfterLastPeriod or CurrentStatusKind.Weekend => false,
+            CurrentStatusKind.AfterLastPeriod or CurrentStatusKind.Weekend or CurrentStatusKind.Vacation => false,
             _ => throw new ArgumentOutOfRangeException(nameof(status)),
         };
         if (requiresCountdown != (countdown is not null))
@@ -55,6 +55,7 @@ public static class CurrentStatusHeaderFormatter
                 FormattableString.Invariant($"{breakLabel} · {status.NextPeriodNumber}교시까지 {countdownText}"),
             CurrentStatusKind.AfterLastPeriod => "오늘 수업 종료",
             CurrentStatusKind.Weekend => "오늘은 수업이 없습니다",
+            CurrentStatusKind.Vacation => "방학 중",
             _ => throw new ArgumentOutOfRangeException(nameof(status)),
         };
 

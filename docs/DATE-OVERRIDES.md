@@ -1,5 +1,78 @@
 # Effective Day / Date Overrides / Optional Lunch
 
+## Vacation periods and weekday substitution — 2026-12-23
+
+[ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md) extends the historical
+milestones below. See [Continuity](CONTINUITY.md) for automated evidence. Native checks
+have not been performed for this change.
+
+### 일과 › 날짜별 예외 설정...
+
+Choose a weekday date and 이 날짜 편집 to pin it. 다른 날짜 선택 (초안 폐기) discards the
+open draft. Choose one timetable mode. The separate schedule checkbox controls times only.
+
+| Choice | Result on 적용 |
+| --- | --- |
+| 기본 시간표 | Remove any direct day or link. The vacation or semester weekday becomes visible. |
+| 다른 요일 시간표 | Link to 월–금 from the repeating supplementary week during a supplement, otherwise from the semester base. A Wednesday linked to Friday shows `수(금)`. Source weekday edits appear immediately. The link ignores dated lessons on either date and exceptions on a particular Friday. |
+| 직접 편집 | Enable all seven subject/class rows. They start from the date's resolved cells when editing begins. Save the complete day for that date. |
+
+전체 예외 해제 selects 기본 시간표 and unchecks the schedule. 적용 is still required.
+An empty vacation can have a single teaching day by linking even to the same weekday or
+by entering a direct timetable. A schedule alone leaves the empty vacation in effect.
+
+### 일과 › 방학 기간 설정...
+
+The shared menu places this entry immediately after `날짜별 예외 설정...`. Select a period
+on the left or choose 추가. A new period is named 방학, starts and ends on the current
+Application Clock date and uses 빈 시간표. Edit the name, inclusive dates and type on the
+right. 보충 시간표 has two sections. Either can be used alone.
+
+- **매주 반복** — Choose a weekday and edit 교과 and 반. 기본 시간표 복사 fills only
+  the repeating week from the semester base.
+- **특정 날짜 수업** — 수업 추가 starts with the vacation start date and period one.
+  Each further row copies the last row's date and advances one period up to the last
+  period. Weekend or missing dates carry over unchanged. Edit the date, period, 교과
+  and 반 or use the row's 삭제 button. A dated lesson replaces only that slot on that date.
+
+Each lesson needs a weekday within the inclusive range, a unique date/period pair and
+at least one nonempty field. Shortening the range past a lesson blocks Apply. The editor
+selects the affected vacation, keeps the draft and identifies the name, date and period.
+If the date is missing the message asks for it and includes the vacation name and period.
+Changing weekdays, selecting another period or temporarily switching to 빈 시간표 keeps
+both sections. Applying 빈 시간표 drops both together without validating hidden rows.
+
+삭제 changes the draft only. 적용 validates all periods together, including both ends
+across New Year. Adjacent ranges are valid. Errors identify the affected periods, for
+example `'겨울': 종료일이 시작일보다 빠릅니다.` or `'겨울'와(과) '봄'의 기간이 겹칩니다.`.
+Both editors persist once before publishing and closing. A failed save retains the
+draft and displays the save error. Stale targets cannot save. 취소, X and Esc discard edits.
+
+### Display and cell targets
+
+- Each displayed date resolves the date exception first, then vacation, then base.
+  A direct cell edits its date. A linked cell explains the change before Apply, which
+  copies the resolved day with that edit into a direct date entry and preserves its times.
+- An empty vacation weekday without a timetable exception shows blank cells and `방학 중`,
+  with no countdown or highlight. Cell editing directs the user to 날짜별 예외 설정.
+  Weekends still show `오늘은 수업이 없습니다`.
+- A supplementary cell with a dated lesson shows a target such as
+  `편집 대상: 겨울방학 보충 시간표 (2027년 01월 06일만)` above `수요일 3교시`.
+  Clearing both fields removes that lesson and reveals the repeating cell. All other
+  supplementary cells, including blanks, target `편집 대상: 겨울방학 보충 시간표 (매주 반복)`.
+- On vacation weekdays use only the resolved cells with a nonempty subject or class,
+  including direct days and links. Spaces count as content. Keep each period's original
+  number and semester or date-specific times. No classes means `방학 중` all day.
+  A lone third period starts with `3교시까지` and ends with `오늘 수업 종료`.
+  Between periods two and five alone the header shows 쉬는시간 and no cell is highlighted.
+  Lunch requires both four and five. If four is last, its end starts `오늘 수업 종료`.
+  Outside vacations even blank cells count as periods.
+- Midnight and semester changes update today's status and highlight without navigating the
+  viewed week. Base imports keep links and vacations. The [profile](PERSISTENCE.md)
+  saves these per semester and saves the lunch option globally.
+
+## Original milestone — 2026-09-10
+
 Status: **IMPLEMENTED — AUTOMATED VERIFIED / USER NATIVE REVIEW ACCEPTED (limited scope below)**.
 Date: 2026-09-10. Authority: milestone request and explicit user confirmation of
 seven-cell snapshots, displayed provenance and fixed open-editor targets.
@@ -9,6 +82,9 @@ Preparation/pending entries below are chronological history; the final acceptanc
 and verification sections supersede their pending statuses.
 
 ## Behavior and boundaries
+
+The following describes the original September milestone. The December rules above
+supersede its checkbox, single-date projection and status descriptions.
 
 DateOnly keys select an independent complete seven-cell timetable and/or complete
 seven-period chronological schedule. Base data is preserved. The effective 35-cell
@@ -31,8 +107,8 @@ Apply retains the Draft/error; successful Apply closes. Weekends are rejected.
 
 Lunch menu defaults OFF; ON renames only Break in the effective period-4-end to
 period-5-start interval. Touching has no interval. Countdown is unchanged, lunch has
-zero current cells, and Core still has exactly five states. CurrentDateText/time/
-status remain separate. Overrides and lunch option last only until exit.
+zero current cells, and Core had five states at this milestone. CurrentDateText/time/
+status remained separate. Overrides and lunch initially lasted only until exit.
 
 ## Automated evidence
 

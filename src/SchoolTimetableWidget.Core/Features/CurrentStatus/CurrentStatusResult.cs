@@ -49,4 +49,7 @@ public sealed class CurrentStatusResult
 
     public static CurrentStatusResult Weekend() =>
         new(CurrentStatusKind.Weekend, null, null, null);
+
+    public static CurrentStatusResult Vacation() =>
+        new(CurrentStatusKind.Vacation, null, null, null);
 }

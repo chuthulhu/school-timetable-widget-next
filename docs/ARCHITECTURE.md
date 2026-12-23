@@ -1,6 +1,6 @@
 # Architecture
 
-Current implementation: Semester Sets, portable profile v5, display/preset/font support,
+Current implementation includes Semester Sets, vacation periods, weekday links, portable profile v6, display/preset/font support,
 full backup/recovery, machine-local placement, tray/single instance and Windows autostart.
 Data interchange now has a pure processing and durable-transaction foundation, with UI
 integration deferred; [Data interchange](DATA-INTERCHANGE.md), [ADR 0025](adr/0025-data-interchange-foundation.md).
@@ -16,7 +16,7 @@ section anchors are retained for evidence links.
 ## Accepted baseline
 
 - WPF + .NET 10 LTS + CommunityToolkit.Mvvm, MVVM: P1 / [ADR 0002](adr/0002-windows-desktop-stack.md).
-- Current Status 5상태 사실 계약: A6 / Product Contract의 Current Status State Model.
+- Current Status는 A6와 [ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md)에 따라 Vacation을 포함한 6개 상태를 사용한다.
 - Countdown 표시 의미: A7 / Product Contract의 Countdown Display Semantics.
 - 한국어 Header 표시 문구: A8 / Product Contract의 Current Status Header Presentation Text.
 - Header refresh/lifecycle: A9 / Product Contract의 Current Status Header Refresh Lifecycle.
@@ -87,7 +87,7 @@ SDK는 `global.json`의 10.0.400 / `latestFeature` / stable-only 정책으로 �
 | --- | --- |
 | 세부 feature folder/namespace 및 type 배치 | DEFERRED — 실제 기능 코드 추가 시 |
 | DI container | 도입하지 않음; App에서 직접 소유하고 향후 소비자 constructor에 주입 |
-| Profile storage/recovery | RESOLVED — ADR 0012/0018/0022: v5 writer, v1–v5 readers and full recovery; legacy migration remains deferred |
+| Profile storage/recovery | RESOLVED — ADR 0012/0018/0022/0039 cover the v6 writer, v1–v6 readers and full recovery. Legacy migration remains deferred |
 | Installer/updater technology와 배포 상세 | DEFERRED |
 | Windows App SDK 사용 범위 | DEFERRED |
 
@@ -898,7 +898,7 @@ WeeklyTimetable/date timetable ownership by (ProfileId, SemesterId). Group delet
 not delete profiles or their data. School/semester base and date PeriodSchedules should
 not be unnecessarily copied per teacher.
 
-Current SemesterSet/ProfileSnapshot and v5 DTOs remain the valid implicit single-teacher
+SemesterSet/ProfileSnapshot and the current profile DTOs remain the valid implicit single-teacher
 implementation. WeeklyTimetable values and importer candidate labels carry no teacher
 identity. The future logical boundary does not dictate JSON nesting, selection hierarchy,
 per-profile/global active semester, new types or a refactor. Future effective resolution
@@ -1118,8 +1118,8 @@ hard-coded wall-clock times, duration heuristic or independent lunch timer.
 | Any option, non-Break | Existing status text; no lunch effect |
 | Period 4 End == Period 5 Start | Empty lunch interval; normal InPeriod transition |
 
-This is a Desktop presentation variant; Core retains exactly five states, unchanged
-countdown semantics and highlight behavior. Base schedule edits and future date
+Lunch is a Desktop presentation variant. It adds no Core state and leaves
+countdown semantics and highlight behavior unchanged. Base schedule edits and future date
 schedule overrides affect the same effective endpoints automatically. No additional
 CurrentStatusResult field or Lunch kind is needed. The composition layer supplies
 the option, and a later Settings checkbox can expose it. Full Settings, preference
@@ -1484,3 +1484,42 @@ of shared immutable base references, preserving stale-rejection behavior.
 ProfileJson retains strict separate v1-v4 DTOs and adds v5 semester DTOs. Backup envelope stays v1,
 with embedded schema 4 or 5 routing. Existing atomic save, recovery marker and rollback mechanisms
 remain whole-profile operations. [ADR 0022](adr/0022-semester-ownership.md), [evidence](SEMESTER-SETS.md).
+
+## Vacation periods and weekday substitution — 2026-12-23
+
+[ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md) extends the earlier
+day, week, menu and semester decisions. Core `SemesterSet` owns immutable `VacationPeriod`
+values. A supplementary week can have immutable `VacationLesson` entries ordered by
+date and period. `DateSpecificOverride` can name a source weekday instead of storing a day snapshot.
+`EffectiveDayResolver.ProjectTimetable` projects one date from the unmodified base week,
+its exception and its vacation. The grid and the direct-edit draft use this same projection,
+including dates outside the viewed week. Only the unlinked supplementary weekday receives
+the target date's lessons. Direct days are complete and links read only a weekly source.
+
+`ProfileRuntime.Resolve` reads one active semester. `CurrentStatusRefreshLoop` uses one
+Application Clock snapshot. On vacation weekdays `EffectiveDayConfiguration` filters
+the chosen schedule by the final cells' `IsBlank` values. The original period numbers
+and times survive gaps. Weekends and dates outside vacations retain the full schedule.
+An empty `ActivePeriods` selects Vacation. Otherwise the loop passes the active periods
+to the status resolver.
+The resulting status drives the countdown and slot. Lunch formatting uses the same
+active periods and requires both four and five. Midnight changes today's facts without
+navigating the viewed week. When today links to the base week during an empty vacation,
+successful base edits and imports also refresh status after the grid is published.
+
+Desktop `RuntimeVacations` owns the active list. `VacationEditSession` captures its identity
+and the semester ID. Each period keeps its editable week and dated rows across weekday
+and mode changes. Only supplementary drafts validate and publish those rows. Add reads
+the current application date from the refresh loop. Apply passes the
+complete candidate to `TryReplaceAll`. `ProfileSession.SaveVacations` persists the
+whole profile before the runtime publishes, reprojects the viewed week and refreshes today.
+Switch, import, restore and recovery replace active owners before notifying observers.
+The shared menu uses the timetable command target and recovery guard.
+
+`WeeklyTimetableEditor` blocks cells in empty vacations without a timetable exception.
+For a supplement it captures the dated lesson at that slot or the weekly cell, including
+blank weekly slots. Clearing a dated lesson removes only that entry. A linked column is
+captured before detaching it into a direct day on Apply.
+The date editor checks the captured semester, vacation and date entry before replacement.
+Storage details are in [Persistence](PERSISTENCE.md) and [Backup/Restore](BACKUP-RESTORE.md).
+Native checks have not been performed for this change.

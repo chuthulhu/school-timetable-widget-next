@@ -8,6 +8,7 @@ namespace SchoolTimetableWidget.Desktop.Features.Timetable;
 public sealed partial class WeeklyTimetableViewModel
 {
     private Func<DateOnly, DateSpecificOverride?> _getOverride = _ => null;
+    private Func<DateOnly, VacationPeriod?> _getVacation = _ => null;
     private DateOnly? _actualDate;
     private (SchoolDay Day, int PeriodNumber)? _actualSlot;
     public DateOnly? ViewedWeekStart { get; private set; }
@@ -24,6 +25,17 @@ public sealed partial class WeeklyTimetableViewModel
         _getOverride = getOverride;
         RefreshDisplayedWeek();
     }
+
+    public void ConfigureVacations(Func<DateOnly, VacationPeriod?> getVacation)
+    {
+        ArgumentNullException.ThrowIfNull(getVacation);
+        _getVacation = getVacation;
+        RefreshDisplayedWeek();
+    }
+
+    internal bool IsCurrentSource(TimetableDateColumn column) =>
+        ReferenceEquals(_getVacation(column.Date), column.Vacation) &&
+        ReferenceEquals(_getOverride(column.Date), column.DateOverride);
 
     /// <summary>Receives shared clock facts; ticks never navigate or rebuild contents.</summary>
     public void UpdateCurrent(DateOnly date, (SchoolDay Day, int PeriodNumber)? slot)
@@ -53,14 +65,14 @@ public sealed partial class WeeklyTimetableViewModel
     private void PublishWeek(DateOnly start)
     {
         if (_publishing) throw new InvalidOperationException("Cannot navigate during publication.");
-        var columns = Enumerable.Range(0, 5).Select(i =>
+        var columns = Enumerable.Range(0, WeeklyTimetable.DayCount).Select(i =>
         {
             var date = start.AddDays(i);
             var entry = _getOverride(date);
             if (entry is not null && entry.Date != date)
                 throw new InvalidOperationException("Override date does not match displayed date.");
-            return new TimetableDateColumn(date, WeekdayHeaders[i], entry,
-                Enumerable.Range(1, 7).Select(p => _cellsBySlot[((SchoolDay)i, p)]), _actualDate);
+            return new TimetableDateColumn(date, WeekdayHeaders, entry, _getVacation(date),
+                Enumerable.Range(1, WeeklyTimetable.PeriodCount).Select(p => _cellsBySlot[((SchoolDay)i, p)]), _actualDate);
         }).ToArray();
         var presentation = ProjectViewedWeek(CommittedTimetable, columns);
         Publish(presentation, () =>
@@ -80,11 +92,13 @@ public sealed partial class WeeklyTimetableViewModel
 
     private static WeeklyTimetable ProjectViewedWeek(WeeklyTimetable source, IReadOnlyList<TimetableDateColumn> columns)
     {
-        var projected = source;
-        // Each DateOnly selects its own day; schedules never determine timetable provenance.
-        foreach (var column in columns)
-            projected = EffectiveDayResolver.ProjectTimetable(projected, column.DateOverride);
-        return projected;
+        if (!columns.Any(c => c.IsDateOverride || c.Vacation is not null)) return source;
+        // A linked weekday must never read an earlier column's date-specific projection.
+        return new WeeklyTimetable(columns.SelectMany(column =>
+        {
+            var week = EffectiveDayResolver.ProjectTimetable(column.Date, source, column.DateOverride, column.Vacation);
+            return Enumerable.Range(1, WeeklyTimetable.PeriodCount).Select(period => week[column.Day, period]);
+        }));
     }
 
     private void UpdateVisibleHighlight() => SetCurrentCell(

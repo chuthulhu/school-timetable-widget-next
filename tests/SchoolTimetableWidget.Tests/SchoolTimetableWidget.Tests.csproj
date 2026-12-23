@@ -33,6 +33,7 @@
   <ItemGroup Condition="'$(CoreOnlyTests)' == 'true'">
     <Compile Remove="**\*.cs" />
     <Compile Include="DataInterchange\**\*.cs" />
+    <Compile Include="SchoolDays\**\*.cs" />
     <Compile Include="TimetableImport\ImporterTests.cs;TimetableImport\ImportFixtures.cs;TimetableImport\ClipboardTableTests.cs" />
     <Compile Include="Timetable\WeeklyTimetableContractTests.cs" />
     <Compile Include="Periods\CurrentPeriodContractTests.cs" />
@@ -44,6 +45,7 @@
   <ItemGroup>
     <EmbeddedResource Include="DisplaySettings\profile-v3.json" />
     <EmbeddedResource Include="DisplaySettings\profile-v4.json" />
+    <EmbeddedResource Include="DisplaySettings\profile-v5.json" />
     <EmbeddedResource Include="Fonts\Orbitron-Light.ttf" />
     <None Include="..\..\src\SchoolTimetableWidget.Desktop\Assets\Fonts\Orbitron-LICENSE.txt" Link="Fonts\Orbitron-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

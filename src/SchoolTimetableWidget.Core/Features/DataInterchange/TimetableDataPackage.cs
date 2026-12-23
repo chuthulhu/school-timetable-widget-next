@@ -23,6 +23,6 @@ public sealed class TimetableDataPackage
         if (useTimetable && Timetable is null || useSchedule && Schedule is null)
             throw new ArgumentException("선택한 항목이 가져올 데이터에 없습니다.");
         return new(target.SemesterId, target.DisplayName, useTimetable ? Timetable! : target.Timetable,
-            useSchedule ? Schedule! : target.Schedule, target.Overrides);
+            useSchedule ? Schedule! : target.Schedule, target.Overrides, target.Vacations);
     }
 }
