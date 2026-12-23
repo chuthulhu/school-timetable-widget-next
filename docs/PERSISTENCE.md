@@ -1,14 +1,39 @@
 # Profile persistence
 
-## Current storage summary — 2026-09-29
+## Current storage summary — 2026-12-23
 
-Writer: profile schema v5; strict readers v1–v5. Older supported profiles upgrade in memory
-only, with the next successful save writing v5. The portable profile contains all Semester
-Sets/active ID and global lunch/display/user presets. Window/tray state, OS autostart and
-font cache are separate; recovery evidence must be preserved.
-See [schema v5](#schema-v5-semesters--2026-09-18), [Continuity](CONTINUITY.md) and
-[Backup/Restore](BACKUP-RESTORE.md). Current backup exports are envelope v1 with embedded
-schema v5; preset files remain independent v1.
+The writer uses profile v6. Strict readers accept v1–v6. The portable profile contains all
+semesters, the active ID and global lunch, display and user presets. Window and tray state,
+OS autostart and the font cache remain local. Preserve recovery evidence separately.
+[Backup/Restore](BACKUP-RESTORE.md) uses envelope v1 with embedded profile v6 on export.
+Preset files remain independent v1.
+
+### Schema v6 — vacations and weekday links
+
+[ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md) extends the
+[v5 semester format](#schema-v5-semesters--2026-09-18).
+
+| Required field | Stored meaning |
+| --- | --- |
+| `semesterSets[].vacations` | Array in start-date order. An empty list is valid. Each entry has a nonempty `vacationId` GUID unique in its semester, a trimmed `name` of 1–80 characters, and inclusive `startDate` and `endDate` in `yyyy-MM-dd` format. Reversed and overlapping ranges are invalid. |
+| `vacations[].activePeriodCount` and `timetable` | Both null for an empty vacation. Otherwise store a count from 1 through `WeeklyTimetable.PeriodCount` and the complete weekday/period cell array, including cells beyond that count. |
+| `dateOverrides[].timetableSourceDay` | Null or the canonical weekday name from `Monday` through `Friday`. A link requires a null `timetable`. A direct day stores all cells for the target weekday. `periodSchedule` is independent. With no timetable, link or schedule, remove the entry. |
+
+One malformed entry, including one in an inactive semester, rejects the whole profile.
+The strict v5 reader does not accept v6 fields. Versions 1–4 load into 기본 학기 and v5
+retains its semester collection. All five versions start with no vacations or links.
+Loading does not rewrite the file. New semesters start with no vacations. Base imports
+preserve existing vacation and date entries.
+
+Before replacing a valid v1–v5 file on save or restore, the store flushes one exact-byte
+copy beside it. It uses the first extension missing from the active display or any preset,
+in order `table`, `colors`, `clock`, giving `profile-before-table-*.json`,
+`profile-before-colors-*.json` or `profile-before-clock-*.json`. If all are present it uses
+`profile-before-schema6-*.json`. A v6 file retains the extension checks only. Failure to
+preserve the bytes blocks replacement. No draft or derived effective day is persisted.
+
+See [Continuity](CONTINUITY.md) for automated evidence. Native checks have not been
+performed for v6.
 
 Dated records below preserve historical storage evolution and verification. Old writer
 versions, future exclusions, local log paths and commit/native-pending entries are historical
@@ -413,9 +438,9 @@ Verification is recorded in [Semester Sets](SEMESTER-SETS.md).
 
 ## Future teacher ownership — foundation only, 2026-09-29
 
-The current portable profile aggregate remains implicit single-teacher, schema v5.
+The portable profile aggregate remains implicit single-teacher.
 [Foundation](TEACHER-PROFILE-GROUP-FOUNDATION.md) and [ADR 0023](adr/0023-teacher-profile-group-ownership.md)
 define future logical (ProfileId, SemesterId) timetable ownership without selecting physical
 JSON nesting. Lossless future migration assigns all existing semester-specific teacher
-weekly/date timetables to one implicit/default Teacher Profile. No schema v6, migration code,
-selected-teacher field, startup rewrite or current persistence change is introduced.
+weekly/date timetables to one implicit/default Teacher Profile. The foundation introduced
+no teacher-specific schema, migration code, selected-teacher field or startup rewrite.

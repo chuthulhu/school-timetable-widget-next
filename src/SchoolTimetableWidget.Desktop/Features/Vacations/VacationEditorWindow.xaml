@@ -1,0 +1,109 @@
+<Window x:Class="SchoolTimetableWidget.Desktop.Features.Vacations.VacationEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:SchoolTimetableWidget.Desktop.Features.Vacations"
+        xmlns:dates="clr-namespace:SchoolTimetableWidget.Desktop.Features.DateOverrides"
+        Title="방학 기간 설정" Width="800" Height="680" MinWidth="680" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="15">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleWhenTrue"/>
+        <Style x:Key="CellInput" TargetType="TextBox">
+            <Setter Property="AcceptsReturn" Value="True"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="MaxHeight" Value="120"/>
+            <Setter Property="Padding" Value="5"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="180"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <DockPanel Margin="0,0,16,0">
+            <Label DockPanel.Dock="Top" Content="방학 기간" Target="{Binding ElementName=PeriodList}"/>
+            <UniformGrid DockPanel.Dock="Bottom" Rows="1" Margin="0,8,0,0">
+                <Button x:Name="AddButton" Content="추가" Click="Add_Click" Padding="8,5" Margin="0,0,4,0"/>
+                <Button x:Name="DeleteButton" Content="삭제" Click="Delete_Click" Padding="8,5" Margin="4,0,0,0"
+                        IsEnabled="{Binding ElementName=EditPanel, Path=IsEnabled}"/>
+            </UniformGrid>
+            <ListBox x:Name="PeriodList" ItemsSource="{Binding Periods}" SelectedItem="{Binding Selected}"
+                     DisplayMemberPath="Name" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+        </DockPanel>
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="EditPanel" DataContext="{Binding Selected}" Margin="0,0,8,0">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                                <Setter Property="IsEnabled" Value="False"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <Label Content="이름" Target="{Binding ElementName=NameInput}"/>
+                <TextBox x:Name="NameInput" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Padding="5"/>
+                <UniformGrid Rows="1" Margin="0,8,0,0">
+                    <StackPanel Margin="0,0,8,0">
+                        <Label Content="시작일" Target="{Binding ElementName=StartInput}"/>
+                        <DatePicker x:Name="StartInput" SelectedDate="{Binding Start}"/>
+                    </StackPanel>
+                    <StackPanel Margin="8,0,0,0">
+                        <Label Content="종료일" Target="{Binding ElementName=EndInput}"/>
+                        <DatePicker x:Name="EndInput" SelectedDate="{Binding End}"/>
+                    </StackPanel>
+                </UniformGrid>
+                <TextBlock Text="시작일과 종료일을 모두 포함합니다." FontSize="13" Margin="0,4,0,0"/>
+                <StackPanel Orientation="Horizontal" Margin="0,18">
+                    <RadioButton x:Name="EmptyChoice" Content="빈 시간표" IsChecked="{Binding IsEmpty}"/>
+                    <RadioButton x:Name="SupplementChoice" Content="보충 시간표" IsChecked="{Binding UseSupplementary}" Margin="24,0,0,0"/>
+                </StackPanel>
+                <StackPanel x:Name="SupplementPanel" Visibility="{Binding UseSupplementary, Converter={StaticResource VisibleWhenTrue}, FallbackValue=Collapsed}">
+                    <WrapPanel>
+                        <Label Content="교시 수" Target="{Binding ElementName=PeriodCount}"/>
+                        <ComboBox x:Name="PeriodCount" ItemsSource="{x:Static local:VacationDraft.PeriodCounts}"
+                                  SelectedItem="{Binding ActivePeriodCount}" Width="60" Margin="0,0,12,0"/>
+                        <Label Content="요일" Target="{Binding ElementName=Weekday}"/>
+                        <ComboBox x:Name="Weekday" ItemsSource="{x:Static dates:WeekdayChoice.All}" DisplayMemberPath="Label"
+                                  SelectedValuePath="Day" SelectedValue="{Binding Weekday}" Width="60" Margin="0,0,16,0"/>
+                        <Button x:Name="CopyButton" Content="기본 시간표 복사" Click="Copy_Click" Padding="8,5"
+                                ToolTip="월요일부터 금요일까지 보충 시간표 전체를 기본 시간표로 채웁니다."/>
+                    </WrapPanel>
+                    <Grid Margin="0,12,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="44"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="교시"/><TextBlock Grid.Column="1" Text="교과"/><TextBlock Grid.Column="2" Text="반"/>
+                    </Grid>
+                    <ItemsControl x:Name="TimetableRows" ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="44"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding PeriodNumber}" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Column="1" Style="{StaticResource CellInput}" Margin="0,0,8,0"
+                                             Text="{Binding SubjectText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="교과"/>
+                                    <TextBox Grid.Column="2" Style="{StaticResource CellInput}"
+                                             Text="{Binding ClassText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="반"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding ErrorText}" Foreground="DarkRed" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="ApplyButton" Content="적용" Click="Apply_Click" MinWidth="80" Padding="12,6"/>
+            <Button x:Name="CancelButton" Content="취소" Click="Cancel_Click" IsCancel="True" MinWidth="80" Padding="12,6" Margin="8,0,0,0"/>
+        </StackPanel>
+    </Grid>
+</Window>

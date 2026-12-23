@@ -7,12 +7,14 @@
              xmlns:backup="clr-namespace:SchoolTimetableWidget.Desktop.Features.Persistence"
              xmlns:display="clr-namespace:SchoolTimetableWidget.Desktop.Features.DisplaySettings"
              xmlns:dates="clr-namespace:SchoolTimetableWidget.Desktop.Features.DateOverrides"
+             xmlns:vacations="clr-namespace:SchoolTimetableWidget.Desktop.Features.Vacations"
              xmlns:windows="clr-namespace:SchoolTimetableWidget.Desktop.Infrastructure.Windows"
              xmlns:tray="clr-namespace:SchoolTimetableWidget.Desktop.Features.TrayLifecycle"
              FontSize="16" MinWidth="500" Background="#01000000">
     <!-- Minimal layered-window hit surface keeps empty cells interactive when their brush is zero-alpha. -->
     <UserControl.CommandBindings>
         <CommandBinding Command="{x:Static dates:DateOverrideCommands.Edit}" Executed="DateOverride_Executed" CanExecute="DateOverride_CanExecute" />
+        <CommandBinding Command="{x:Static vacations:VacationCommands.Edit}" Executed="Vacation_Executed" CanExecute="Vacation_CanExecute" />
         <CommandBinding Command="{x:Static dates:DateOverrideCommands.Lunch}" Executed="Lunch_Executed" CanExecute="Lunch_CanExecute" />
         <CommandBinding Command="{x:Static periods:PeriodScheduleCommands.Edit}" Executed="PeriodSchedule_Executed" CanExecute="PeriodSchedule_CanExecute" />
         <CommandBinding Command="{x:Static import:TimetableImportCommands.School}" Executed="SchoolImport_Executed" CanExecute="Import_CanExecute" />
@@ -35,6 +37,7 @@
             <MenuItem Header="일과">
                 <MenuItem Header="일과 시간 편집..." Command="{x:Static periods:PeriodScheduleCommands.Edit}" />
                 <MenuItem Header="날짜별 예외 설정..." Command="{x:Static dates:DateOverrideCommands.Edit}" />
+                <MenuItem Header="방학 기간 설정..." Command="{x:Static vacations:VacationCommands.Edit}" />
                 <Separator />
                 <MenuItem x:Name="LunchMenuItem" Header="점심시간 표시 (4·5교시 사이)" IsCheckable="True"
                           Command="{x:Static dates:DateOverrideCommands.Lunch}" />

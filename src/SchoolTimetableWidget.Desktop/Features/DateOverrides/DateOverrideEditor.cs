@@ -7,18 +7,22 @@ namespace SchoolTimetableWidget.Desktop.Features.DateOverrides;
 
 /// <summary>Date ownership adapter. Editors never consult a live clock or retarget on midnight.</summary>
 public sealed class DateOverrideEditor(RuntimeDateOverrides target, Func<WeeklyTimetable> getBaseTimetable,
-    Func<PeriodSchedule> getBaseSchedule, Action<DateOnly> refreshAfterApply)
+    Func<PeriodSchedule> getBaseSchedule, Action<DateOnly> refreshAfterApply, Func<DateOnly, VacationPeriod?>? getVacation = null)
 {
     public DateOverrideEditSession CreateSession(DateOnly date)
     {
         var semesterId = target.GetSemesterId?.Invoke();
         var baseline = target.Get(date);
+        var vacation = getVacation?.Invoke(date);
+        string? error = null;
         return new(date, getBaseTimetable(), getBaseSchedule(), baseline, candidate =>
         {
-            if (semesterId != target.GetSemesterId?.Invoke() || !target.TryReplace(date, baseline, candidate)) return false;
+            error = null;
+            if (semesterId != target.GetSemesterId?.Invoke() || vacation != getVacation?.Invoke(date)) return false;
+            if (!target.TryReplace(date, baseline, candidate)) { error = target.CommitError; return false; }
             refreshAfterApply(date);
             return true;
-        }, () => target.CommitError);
+        }, () => error, vacation);
     }
 
     public CellEditSession CreateCellSession(DateSpecificOverride displayed, int period, string slotLabel)

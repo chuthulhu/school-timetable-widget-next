@@ -99,6 +99,7 @@ public partial class App : Application
             _trayLifecycle = new WidgetTrayLifecycle(window, tray, trayNoticeStore, () => Shutdown());
             var timetableView = (WeeklyTimetableView)MainWindow.FindName("Timetable");
             timetableView.DateEditor = runtime.DateEditor;
+            timetableView.Vacations = runtime.Vacations;
             timetableView.GetCurrentDate = () => _statusRefreshLoop.CurrentDate;
             timetableView.LunchOption = runtime.Lunch;
             timetableViewModel.ContentChanged += (_, _) => WindowContentMinimum.Refresh(MainWindow);

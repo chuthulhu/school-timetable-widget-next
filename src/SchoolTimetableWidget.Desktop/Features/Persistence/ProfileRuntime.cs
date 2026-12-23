@@ -42,7 +42,7 @@ public sealed class ProfileRuntime
         {
             if (Timetable.DisplayedDates.Contains(date)) Timetable.RefreshDisplayedWeek();
             refreshDate(date);
-        });
+        }, Vacations.Get);
         Timetable.Editor.DateEditor = DateEditor;
         Timetable.Editor.Vacations = Vacations;
         ScheduleEditor = new(Schedule, refresh);

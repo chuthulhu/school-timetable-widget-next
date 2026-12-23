@@ -35,8 +35,8 @@ public partial class DateOverrideEditorWindow : Window
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
         if (Session is null) return;
-        Session.UseTimetable = false; Session.UseSchedule = false;
-        DateError.Text = "전체 예외 해제를 준비했습니다. 적용하면 이 날짜의 기본 시간표와 일과로 돌아갑니다.";
+        Session.UseDefault = true; Session.UseSchedule = false;
+        DateError.Text = "적용하면 이 날짜의 시간표와 일과 예외가 모두 해제됩니다.";
     }
     private void Apply_Click(object sender, RoutedEventArgs e) { if (Session?.TryApply() == true) Close(); }
     private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
