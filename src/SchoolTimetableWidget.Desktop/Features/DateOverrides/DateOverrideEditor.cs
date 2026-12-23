@@ -45,14 +45,14 @@ public sealed class DateOverrideEditor(RuntimeDateOverrides target, Func<WeeklyT
         }, () => error);
     }
 
-    internal CellEditSession CreateLinkedCellSession(TimetableDateColumn column, int period,
+    internal CellEditSession CreateLinkedCellSession(TimetableDateColumn column, int period, string slotLabel,
         string sourceWeekday, Func<bool> isCurrentSource)
     {
         var semesterId = target.GetSemesterId?.Invoke();
         var date = column.Date;
         var baseWeek = column.Vacation?.Supplementary is null ? getBaseTimetable() : null;
         var baseline = new DayTimetable(column.Cells.Select(c => c.Value));
-        var label = FormattableString.Invariant($"편집 대상: {date:yyyy년 MM월 dd일} ({sourceWeekday}요일 시간표 연결 중)\n적용하면 이 날짜만 따로 바뀝니다.");
+        var label = FormattableString.Invariant($"편집 대상: {date:yyyy년 MM월 dd일} ({sourceWeekday}요일 시간표 연결 중)\n{slotLabel}\n적용하면 이 날짜만 따로 바뀝니다.");
         string? error = null;
         return new(label, baseline[period], value =>
         {

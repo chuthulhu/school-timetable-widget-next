@@ -168,7 +168,7 @@ public class VacationRuntimeTests
         Assert.Equal(expected.Values, vm.Columns[2].Cells.Select(c => c.Value));
         Assert.Null(vm.Editor.GetEditBlock(vm.Cells[2]));
         var edit = vm.Editor.BeginEdit(vm.Cells[2]);
-        Assert.Equal("편집 대상: 2026년 09월 09일 (금요일 시간표 연결 중)\n적용하면 이 날짜만 따로 바뀝니다.", edit.TargetLabel);
+        Assert.Equal("편집 대상: 2026년 09월 09일 (금요일 시간표 연결 중)\n수요일 1교시\n적용하면 이 날짜만 따로 바뀝니다.", edit.TargetLabel);
         Assert.Equal(expected[1], edit.OriginalValue);
         vm.NextWeekCommand.Execute(null);
         edit.SubjectText = " 따로\n편집 ";
@@ -198,7 +198,7 @@ public class VacationRuntimeTests
         var vm = runtime.Timetable;
         vm.UpdateCurrent(Wednesday, null);
         var edit = vm.Editor.BeginEdit(vm.Cells[4]);
-        Assert.Equal("편집 대상: 가을방학 보충 시간표", edit.TargetLabel);
+        Assert.Equal("편집 대상: 가을방학 보충 시간표\n금요일 1교시", edit.TargetLabel);
         Assert.Equal("보충", edit.SubjectText);
         edit.ClassText = "B";
         Assert.True(edit.TryApply());

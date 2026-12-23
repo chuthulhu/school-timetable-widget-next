@@ -38,7 +38,7 @@ public sealed class WeeklyTimetableEditor
         {
             if (DateEditor is null) throw new InvalidOperationException("Date editing is not configured.");
             session = dateOverride.TimetableSourceDay is { } source
-                ? DateEditor.CreateLinkedCellSession(column, slot.PeriodNumber, _owner.WeekdayHeaders[(int)source],
+                ? DateEditor.CreateLinkedCellSession(column, slot.PeriodNumber, label, _owner.WeekdayHeaders[(int)source],
                     () => _owner.IsCurrentSource(column))
                 : DateEditor.CreateCellSession(dateOverride, slot.PeriodNumber, label);
         }
@@ -46,7 +46,7 @@ public sealed class WeeklyTimetableEditor
         {
             var vacations = Vacations ?? throw new InvalidOperationException("Vacation editing is not configured.");
             string? error = null;
-            session = new($"편집 대상: {vacation.Name} 보충 시간표", week[slot.Day, slot.PeriodNumber].Value, value =>
+            session = new($"편집 대상: {vacation.Name} 보충 시간표\n{label}", week[slot.Day, slot.PeriodNumber].Value, value =>
             {
                 error = null;
                 if (semesterId != _owner.GetSemesterId?.Invoke() || !_owner.IsCurrentSource(column)) return false;
