@@ -221,6 +221,7 @@ ADR and contract update before implementation (AGENTS.md rules 4–5).
 | v0.4.0 | the merge commit of PR #15 | In-app color adjustment window (ADR 0035) and modern right-click menu look (ADR 0036); released at the user's request before the native checks listed in those ADRs |
 | v0.5.0 | the merge commit of PR #17 | User-arranged clock area (ADR 0037, PR #16, adds the profile `clock` object) and tray menu look (ADR 0038); released at the user's request before the native checks listed in those ADRs |
 | v0.5.1 | the merge commit of PR #18 | Fixes the color adjustment hue bar, which ignored the pointer and was clipped by 10 DIPs (reported on a real PC) |
+| v0.6.0 | the merge commit of PR #22 | Vacation periods with empty or supplementary timetables and their own period times, weekday substitution by link (PR #21), and semesters with 7–10 periods (PR #22). Writes profile v6, which v0.5.1 and earlier cannot read |
 
 **v0.1.0 assets.** The release carries six files: `SchoolTimetableWidgetNext-win-Setup.exe`
 (about 83 MB, the file users install), `SchoolTimetableWidgetNext-win-Portable.zip`,
