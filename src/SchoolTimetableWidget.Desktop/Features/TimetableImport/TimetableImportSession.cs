@@ -18,10 +18,15 @@ public sealed class TimetableImportSession : ObservableObject
     private bool _mappingConfirmed;
     private bool _applying;
     private readonly Func<string?>? _getCommitError;
+    private readonly WeeklyTimetable _baseline;
+    private readonly int _visiblePeriodCount;
 
-    public TimetableImportSession(TimetableImportMode mode, Func<WeeklyTimetable, bool> tryCommit, Func<string?>? getCommitError = null)
+    public TimetableImportSession(TimetableImportMode mode, Func<WeeklyTimetable, bool> tryCommit, Func<string?>? getCommitError = null,
+        WeeklyTimetable? baseline = null, int visiblePeriodCount = PeriodSchedule.MinPeriods)
     {
         _getCommitError = getCommitError;
+        _baseline = baseline ?? WeeklyTimetable.Empty();
+        _visiblePeriodCount = visiblePeriodCount;
         if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
         ArgumentNullException.ThrowIfNull(tryCommit);
         Mode = mode;
@@ -42,9 +47,10 @@ public sealed class TimetableImportSession : ObservableObject
         set
         {
             if (IsClosed || _applying || ReferenceEquals(value, _selectedCandidate)) return;
-            if (value is not null && !_candidates.Contains(value)) throw new ArgumentException("Unknown candidate.", nameof(value));
+            if (value is not null && !_candidates.Contains(value)) throw new ArgumentException("목록에 없는 시간표입니다.");
             _selectedCandidate = value;
-            _preview = value is null ? null : new WeeklyTimetableViewModel(value.Timetable);
+            _preview = value is null ? null : new WeeklyTimetableViewModel(
+                _baseline.WithFirstPeriodsFrom(value.Timetable, AppliedPeriodCount), visiblePeriodCount: _visiblePeriodCount);
             _mappingConfirmed = false;
             OnPropertyChanged();
             OnPropertyChanged(nameof(Preview));
@@ -54,9 +60,23 @@ public sealed class TimetableImportSession : ObservableObject
         }
     }
     public WeeklyTimetableViewModel? Preview => _preview;
-    public int ImportCellCount => PeriodSchedule.MinPeriods * WeeklyTimetable.DayCount;
-    public string ApplyLabel => $"{ImportCellCount}셀 전체 적용";
-    public string Evidence => SelectedCandidate?.Evidence ?? $"가져올 후보를 선택하면 {ImportCellCount}셀 미리보기가 표시됩니다.";
+    // All candidates come from the same header, even before a teacher is chosen.
+    private int AppliedPeriodCount => Candidates.Count == 0 ? 0 : Math.Min(Candidates[0].PeriodCount, _visiblePeriodCount);
+    public string ApplyLabel => AppliedPeriodCount == 0 ? "적용" : $"1~{AppliedPeriodCount}교시 적용";
+    public string ApplyNotice => AppliedPeriodCount == 0 ? "편집 대상은 기본 시간표입니다." :
+        $"기본 시간표의 1~{AppliedPeriodCount}교시를 바꿉니다. 날짜별 예외와 방학 시간표는 유지됩니다. 적용에 성공한 변경은 저장되어 앱을 다시 실행해도 유지됩니다.";
+    public string Evidence
+    {
+        get
+        {
+            if (SelectedCandidate is not { } source) return "가져올 후보를 선택하면 적용 결과가 표시됩니다.";
+            if (source.PeriodCount < _visiblePeriodCount)
+                return source.Evidence + $"\n원본은 1~{source.PeriodCount}교시입니다. {source.PeriodCount + 1}교시부터는 현재 시간표를 유지합니다.";
+            if (source.Timetable.LastFilledPeriod > _visiblePeriodCount)
+                return source.Evidence + $"\n현재 학기는 {_visiblePeriodCount}교시여서 {_visiblePeriodCount + 1}교시부터는 적용되지 않습니다. 먼저 일과 시간 편집에서 교시를 추가해 주세요.";
+            return source.Evidence;
+        }
+    }
     public bool MappingConfirmed
     {
         get => _mappingConfirmed;
@@ -81,7 +101,7 @@ public sealed class TimetableImportSession : ObservableObject
             _candidates = Mode == TimetableImportMode.School
                 ? SchoolTimetableImporter.Import(table)
                 : Array.AsReadOnly(new[] { CanonicalTimetableImporter.Import(table) });
-            OnPropertyChanged(nameof(Candidates));
+            NotifyCandidatesChanged();
             if (!IsSchool) SelectedCandidate = _candidates[0];
         }
         catch (FormatException exception) { ReportReadError(exception.Message); }
@@ -101,7 +121,7 @@ public sealed class TimetableImportSession : ObservableObject
         RefreshApply();
         try
         {
-            if (!_tryCommit!(SelectedCandidate!.Timetable))
+            if (!_tryCommit!(Preview!.CommittedTimetable))
             {
                 SetProperty(ref _errorText, _getCommitError?.Invoke() ?? "현재 시간표가 변경되었거나 셀 편집 중입니다. 취소 후 다시 가져와 주세요.", nameof(ErrorText));
                 return false;
@@ -126,9 +146,15 @@ public sealed class TimetableImportSession : ObservableObject
     {
         SelectedCandidate = null;
         _candidates = Array.Empty<TimetableImportCandidate>();
-        OnPropertyChanged(nameof(Candidates));
+        NotifyCandidatesChanged();
         MappingConfirmed = false;
         RefreshApply();
+    }
+    private void NotifyCandidatesChanged()
+    {
+        OnPropertyChanged(nameof(Candidates));
+        OnPropertyChanged(nameof(ApplyLabel));
+        OnPropertyChanged(nameof(ApplyNotice));
     }
     private void RefreshApply()
     {

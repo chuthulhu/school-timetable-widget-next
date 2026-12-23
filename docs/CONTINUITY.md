@@ -23,13 +23,42 @@ not authoritative and are not needed to build or resume development.
 
 ## Verified implementation baseline
 
+### Import and share files, Task 3 — 2026-12-23
+
+[ADR 0040](adr/0040-variable-period-count.md) covers [spreadsheet input](TIMETABLE-BULK-INPUT.md)
+and [share files](DATA-INTERCHANGE.md). Both spreadsheet formats accept 7–10
+periods. The preview shows the resulting visible base week, including retained
+lessons. Share files read v1 and v2 and write only visible rows in v2. Selecting
+times replaces the entire semester schedule. Selecting the timetable replaces
+only the rows common to the file and the resulting semester. Later lessons
+remain stored. Share file menus and dialogs remain deferred. Date and vacation
+editors show the missing-time note only above seven visible periods.
+
+Windows checks used repository-local temporary data, fake clocks, in-memory
+clipboard substitutes and unshown WPF objects.
+
+- `dotnet build SchoolTimetableWidget.sln --no-restore -p:UseSharedCompilation=false`
+  finished with **0 warnings, 0 errors**.
+- `dotnet test SchoolTimetableWidget.sln --no-restore --no-build` with a
+  `FullyQualifiedName` filter for TimetableImport, DataInterchange, MissingTimeNote
+  and TimetableDataImportTests passed **263 tests, 0 failed, 0 skipped**.
+- The same command filtered to the CurrentStatus, DataInterchange, DateOverrides,
+  DisplaySettings, Periods, PeriodScheduleEditing, Persistence, SchoolDays, Semesters,
+  Time, Timetable, TimetableImport, Vacations, WindowPlacement and WidgetMenu
+  namespaces passed **1,570 tests, 0 failed, 0 skipped**, including the focused tests.
+- Review then restored the import of school tables whose longest day is below seven
+  periods. After that fix, outside the implementer's sandbox, the full Windows suite
+  passed **1,719 tests, 0 failed, 0 skipped**. The Core-only suite, in a separate copy,
+  passed **404 tests, 0 failed, 0 skipped**.
+- **Native checks have not been performed for this change.**
+
 ### Vacation schedule editing, Task 2 — 2026-12-23
 
 [ADR 0040](adr/0040-variable-period-count.md) and the [editor guide](DATE-OVERRIDES.md)
 cover 방학 일과 시간 사용 in both vacation modes. Each vacation keeps its own draft.
 Unchecked schedules save as null. Enabled schedules use the date editor's time rules.
 Applying the list refreshes the displayed week and today's status after a successful
-save. Wider import and share formats remain Task 3.
+save. Task 3 above records the subsequent import and share changes.
 
 Windows checks used repository-local temporary data, fake clocks and unshown WPF objects.
 
@@ -51,8 +80,8 @@ Windows checks used repository-local temporary data, fake clocks and unshown WPF
 The semester schedule sets the visible count from seven through ten. The profile and
 backup keep hidden cells and lessons. Each vacation in unreleased v6 now requires
 `periodSchedule` (nullable). Date, vacation and semester schedules are selected in that
-order. Task 2 adds the vacation schedule editor. Import and share v1 still transfer
-seven rows, preserving later rows on Apply. Wider formats remain Task 3.
+order. Task 2 adds the vacation schedule editor. Task 3 supersedes the original
+seven-row import and share behavior, including how selected times are replaced.
 
 Windows verification used repository-local temporary data and unshown WPF objects.
 

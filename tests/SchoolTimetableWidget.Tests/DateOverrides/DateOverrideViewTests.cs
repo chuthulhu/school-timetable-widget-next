@@ -18,6 +18,28 @@ namespace SchoolTimetableWidget.Tests.DateOverrides;
 // Unshown STA objects/events/bindings; no keyboard, IME, focus, pixels or native-X claim.
 public class DateOverrideViewTests
 {
+    [Theory]
+    [InlineData(7, Visibility.Collapsed)]
+    [InlineData(8, Visibility.Visible)]
+    [InlineData(10, Visibility.Visible)]
+    public void MissingTimeNoteFollowsVisibleRows(int visible, Visibility expected) => HighlightTestDispatcher.Run(() =>
+    {
+        var store = new RuntimeDateOverrides();
+        var schedule = SchoolDays.VariablePeriodTests.Schedule(visible);
+        var editor = new DateOverrideEditor(store, DayFixtures.Week, () => schedule, _ => { });
+        var window = new DateOverrideEditorWindow(editor, DayFixtures.Monday);
+        try
+        {
+            Click(window, "BeginButton");
+            ((CheckBox)window.FindName("ScheduleToggle")).IsChecked = true;
+            Layout((FrameworkElement)window.Content);
+            var note = Assert.Single(Descendants<TextBlock>((FrameworkElement)window.Content),
+                block => block.Text == "시각이 없는 교시는 이 날 수업으로 계산하지 않습니다.");
+            Assert.Equal(expected, note.Visibility);
+        }
+        finally { window.Close(); }
+    });
+
     [Fact]
     public void DateScheduleExplainsFallbackAndCopiesVacationTimes() => HighlightTestDispatcher.Run(() =>
     {

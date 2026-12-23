@@ -5,8 +5,8 @@ Status: **Accepted**
 Date: 2026-12-23
 
 The user approved the [design](../superpowers/specs/2026-12-23-period-count-vacation-schedule-design.md).
-This record covers [Tasks 1 and 2](../superpowers/plans/2026-12-23-period-count-vacation-schedule.md).
-It supersedes the fixed row counts in ADRs 0009, 0011, 0013 and 0022 and the timing
+This record covers [Tasks 1–3](../superpowers/plans/2026-12-23-period-count-vacation-schedule.md).
+It supersedes the fixed row counts in ADRs 0007, 0009, 0011, 0013, 0022 and 0025 and the timing
 rules in [ADR 0039](0039-vacation-periods-and-weekday-substitution.md).
 
 ## Decision
@@ -38,6 +38,8 @@ rules as for date schedules. Keep edits across mode changes and toggles. When
 unchecked, skip time validation and save a null schedule. When checked, a time
 error selects the vacation and names it in the message. Reject the whole list
 if the semester, its schedule or the original vacation list changed during editing.
+Both editors show the note about periods without times only when the semester
+shows more than seven rows.
 
 Publish only after saving. A count change updates visible cells, column references,
 row labels, window sizing and the shared status refresh. Preserve the viewed week
@@ -50,9 +52,27 @@ Extend unshipped [profile v6](../PERSISTENCE.md) in place. Each vacation require
 count and each timetable's last filled period. Earlier profile versions remain
 strictly seven periods. [Backup v1](../BACKUP-RESTORE.md) includes hidden data.
 
-School and canonical imports, legacy data and share v1 still use seven periods.
-Applying these inputs keeps later cells, including hidden ones. Applying a v1 time
-component also retains later semester times. Overlap rejects the whole candidate.
-Wider import and share formats remain Task 3.
+## Import and sharing
+
+[Spreadsheet import](../TIMETABLE-BULK-INPUT.md) reads 7–10 periods. Copy a
+standard template for the semester's visible count. For a school table, the source
+count is the greater of seven and the longest day. Name each day that ends
+earlier and fill its missing slots with blanks through that count.
+Replace only the common prefix of source and semester.
+Preview the resulting visible base week, including retained rows. Explain a
+shorter source and warn when longer input has content beyond the visible rows.
+Reject Apply if the captured semester, base week or visible count has changed.
+
+[Share files](../DATA-INTERCHANGE.md) read strict v1 (seven periods) and v2.
+Write v2 with only visible rows, including trailing blank rows. When both
+components are present their counts must agree. Legacy conversion stays at seven.
+
+When selected, the file's schedule replaces the semester schedule in full,
+including its length. No old times are appended, so a later start from the old
+schedule cannot cause an overlap. Keep the current schedule if unselected.
+Then, if selected, replace timetable rows through the lesser of the file count
+and the resulting semester count. Retain all later lessons, even those newly
+hidden. Increasing the count makes them visible again. Date overrides and
+vacations remain intact. Commit the selected changes together.
 
 See [Continuity](../CONTINUITY.md) for automated evidence. Native checks are pending.

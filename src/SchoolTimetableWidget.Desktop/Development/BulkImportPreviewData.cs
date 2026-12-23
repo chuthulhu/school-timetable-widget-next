@@ -1,4 +1,3 @@
-using SchoolTimetableWidget.Core.Features.Periods;
 using SchoolTimetableWidget.Core.Features.Timetable;
 using SchoolTimetableWidget.Core.Features.TimetableImport;
 
@@ -7,13 +6,12 @@ namespace SchoolTimetableWidget.Desktop.Development;
 /// <summary>Opt-in deterministic, anonymous import samples. Never writes the clipboard.</summary>
 internal static class BulkImportPreviewData
 {
-    public static string Create(TimetableImportMode mode)
+    public static string Create(TimetableImportMode mode, int periods)
     {
-        const int periods = PeriodSchedule.MinPeriods;
-        const int cells = periods * WeeklyTimetable.DayCount;
+        var cells = periods * WeeklyTimetable.DayCount;
         if (mode == TimetableImportMode.Canonical)
         {
-            var rows = ClipboardTable.Parse(CanonicalTimetableImporter.CreateTemplate()).Rows.Select(row => row.ToArray()).ToArray();
+            var rows = ClipboardTable.Parse(CanonicalTimetableImporter.CreateTemplate(periods)).Rows.Select(row => row.ToArray()).ToArray();
             for (var period = 1; period <= periods; period++)
                 for (var day = 0; day < 5; day++)
                 {
@@ -55,8 +53,8 @@ internal static class BulkImportPreviewData
             school[row + 1][4] = "";
             school[row][5] = "";
             school[row + 1][5] = "반만 표시";
-            school[row][10] = "<b>과목</b>";
-            school[row][17] = "  앞뒤 공백  ";
+            school[row][3 + periods] = "<b>과목</b>";
+            school[row][3 + periods * 2] = "  앞뒤 공백  ";
         }
         return new ClipboardTable(school).ToTsv();
     }

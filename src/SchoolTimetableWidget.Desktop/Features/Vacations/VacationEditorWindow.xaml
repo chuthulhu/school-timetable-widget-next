@@ -85,7 +85,8 @@
                     </ItemsControl>
                     <TextBlock x:Name="ScheduleNote" Text="수업이 있는 방학 날짜에 이 시각을 사용합니다. 날짜별로 정한 일과가 있으면 그 일과가 먼저입니다."
                                TextWrapping="Wrap" FontSize="13" Margin="0,4,0,0"/>
-                    <TextBlock Text="시각이 없는 교시는 이 날 수업으로 계산하지 않습니다." TextWrapping="Wrap" FontSize="13" Margin="0,4,0,12"/>
+                    <TextBlock Text="시각이 없는 교시는 이 날 수업으로 계산하지 않습니다." TextWrapping="Wrap" FontSize="13" Margin="0,4,0,12"
+                               Visibility="{Binding ScheduleDraft.HasOptionalTimes, Converter={StaticResource VisibleWhenTrue}, FallbackValue=Collapsed}"/>
                 </StackPanel>
                 <StackPanel x:Name="SupplementPanel" Visibility="{Binding UseSupplementary, Converter={StaticResource VisibleWhenTrue}, FallbackValue=Collapsed}">
                     <TextBlock x:Name="WeeklyHeading" Text="매주 반복" FontWeight="SemiBold" Margin="0,0,0,8"/>

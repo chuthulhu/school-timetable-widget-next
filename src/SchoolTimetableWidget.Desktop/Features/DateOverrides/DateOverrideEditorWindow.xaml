@@ -4,6 +4,9 @@
  xmlns:local="clr-namespace:SchoolTimetableWidget.Desktop.Features.DateOverrides"
  Title="날짜별 예외 설정" Width="720" Height="740" MinWidth="580" MinHeight="480"
  WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="15">
+ <Window.Resources>
+  <BooleanToVisibilityConverter x:Key="VisibleWhenTrue"/>
+ </Window.Resources>
  <Grid Margin="20">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <StackPanel>
@@ -48,7 +51,8 @@
       </Grid>
      </DataTemplate></ItemsControl.ItemTemplate>
     </ItemsControl>
-    <TextBlock Text="시각이 없는 교시는 이 날 수업으로 계산하지 않습니다." FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"/>
+    <TextBlock Text="시각이 없는 교시는 이 날 수업으로 계산하지 않습니다." FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
+               Visibility="{Binding ScheduleDraft.HasOptionalTimes, Converter={StaticResource VisibleWhenTrue}, FallbackValue=Collapsed}"/>
    </StackPanel>
   </ScrollViewer>
   <StackPanel Grid.Row="3" Margin="0,8,0,0">

@@ -142,12 +142,115 @@ public class ImporterTests
     [InlineData("1\t2\t3\t4\t5\t6\t7\t1\t2\t3\t4\t5\t6\t7\t1\t2\t3\t4\t5\t6\t7\t1\t2\t3\t4\t5\t6\t7\t1\t2\t3\t4\t5\t6\t7\t1\t2\t3")]
     [InlineData("1\t2\t3\t4\t5\t6\t7\t1\t2\t3\t4\t5\t6\t7\t1\t2\t3\t4\t5\t6\t7\t1\t2\t3\t4\t5\t6\t7\t1\t2\t3\t4\t5\t6\t7\t8")]
     [InlineData("1\t2\t3\t4\t5\t6\t7\t1\t2\t3\t4\t5\t6\t7\t1\t2\t3\t4\t5\t6\t7\t1\t2\t3\t4\t5\t6\t7")]
-    public void SixthDayEighthPeriodOrFourDaysAreNotAMondayToFridayHeader(string header)
+    public void OnlyTheFiveDayHeaderWithAnEighthFridayPeriodIsValid(string header)
     {
         var width = header.Split('\t').Length;
         var body = string.Join("\t", Enumerable.Repeat("과목", width)) + "\r\n" + string.Join("\t", Enumerable.Repeat("1-1", width));
-        Assert.Throws<FormatException>(() => SchoolTimetableImporter.Import(ClipboardTable.Parse(header + "\r\n" + body)));
+        var table = ClipboardTable.Parse(header + "\r\n" + body);
+        if (header.EndsWith("\t8", StringComparison.Ordinal))
+        {
+            var candidate = Assert.Single(SchoolTimetableImporter.Import(table));
+            Assert.Equal(new("과목", "1-1"), candidate.Timetable[SchoolDay.Friday, 8].Value);
+            Assert.True(candidate.Timetable[SchoolDay.Thursday, 8].Value.IsBlank);
+        }
+        else Assert.Throws<FormatException>(() => SchoolTimetableImporter.Import(table));
     }
+
+    [Fact]
+    public void UnevenDaysKeepOffsetsAndExplainMissingCellsThroughTheLongestDay()
+    {
+        var source = ImportFixtures.SchoolDays(10, 8, 6, 9, 7);
+        var days = Enumerable.Repeat("", source.ColumnCount).ToArray();
+        (days[0], days[10], days[18], days[24], days[33]) = ("월", "화", "수", "목", "금");
+        var candidate = Assert.Single(SchoolTimetableImporter.Import(new(source.Rows.Prepend<IEnumerable<string>>(days))));
+        Assert.Contains("월~금 머리글 확인", candidate.Evidence);
+        Assert.Contains("화 8교시까지, 수 6교시까지, 목 9교시까지, 금 7교시까지", candidate.Evidence);
+        Assert.Contains("빈 칸", candidate.Evidence);
+        Assert.Equal(new("교과 9", "반 9"), candidate.Timetable[SchoolDay.Monday, 10].Value);
+        Assert.Equal(new("교과 24", "반 24"), candidate.Timetable[SchoolDay.Thursday, 1].Value);
+        Assert.Equal(new("교과 39", "반 39"), candidate.Timetable[SchoolDay.Friday, 7].Value);
+        Assert.True(candidate.Timetable[SchoolDay.Wednesday, 7].Value.IsBlank);
+        Assert.True(candidate.Timetable[SchoolDay.Friday, 10].Value.IsBlank);
+    }
+
+    [Theory]
+    [InlineData(11, 7, 7, 7, 7)]
+    [InlineData(7, 7, 7, 7, 11)]
+    [InlineData(10, 7, 7, 7, 7, 7)]
+    [InlineData(8, 9, 8, 8, 9, 10)]
+    public void ExtendedHeaderRejectsElevenPeriodsOrASixthDay(params int[] lengths) =>
+        Assert.Throws<FormatException>(() => SchoolTimetableImporter.Import(ImportFixtures.SchoolDays(lengths)));
+
+    [Theory]
+    [InlineData(8)] [InlineData(9)] [InlineData(10)]
+    public void CanonicalReadsExtendedRowsWithoutChangingTheLastField(int count)
+    {
+        var source = ImportFixtures.Canonical(count);
+        source[count][10] = "  반\n둘째 줄 ";
+        var candidate = CanonicalTimetableImporter.Import(new(source));
+        Assert.Equal(new("", source[count][10]), candidate.Timetable[SchoolDay.Friday, count].Value);
+        Assert.Contains($"1~{count}교시", candidate.Evidence);
+        source[count][0] = "7";
+        Assert.Throws<FormatException>(() => CanonicalTimetableImporter.Import(new(source)));
+    }
+
+    [Theory]
+    [InlineData(6, 6, 5, 6, 6)]
+    [InlineData(6, 6, 6, 6, 6)]
+    [InlineData(6, 6, 5, 6, 5)]
+    public void SchoolImportsFiveShortDaysThroughPeriodSeven(params int[] lengths)
+    {
+        var source = ImportFixtures.SchoolDays(lengths);
+        var candidate = Assert.Single(SchoolTimetableImporter.Import(source));
+        Assert.Equal(7, candidate.PeriodCount);
+        string[] days = ["월", "화", "수", "목", "금"];
+        var column = 0;
+        for (var day = 0; day < days.Length; day++)
+        {
+            Assert.Contains($"{days[day]} {lengths[day]}교시까지", candidate.Evidence);
+            for (var period = 1; period <= lengths[day]; period++, column++)
+                Assert.Equal(new(source[1, column], source[2, column]), candidate.Timetable[(SchoolDay)day, period].Value);
+            for (var period = lengths[day] + 1; period <= 10; period++)
+                Assert.Equal(new("", ""), candidate.Timetable[(SchoolDay)day, period].Value);
+        }
+        Assert.Contains("이후 7교시까지는 빈 칸", candidate.Evidence);
+    }
+
+    [Theory]
+    [InlineData(7, "2")]
+    [InlineData(7, "10")]
+    [InlineData(7, "11")]
+    [InlineData(10, "2")]
+    public void SchoolIgnoresNumericMetadataThatDoesNotContinueFriday(int friday, string metadata)
+    {
+        var source = ImportFixtures.SchoolDays(7, 7, 7, 7, friday);
+        var table = new ClipboardTable(source.Rows.Select((row, i) => row.Append(i == 0 ? metadata : "비고")));
+        var candidate = Assert.Single(SchoolTimetableImporter.Import(table));
+        Assert.Equal(friday, candidate.PeriodCount);
+        Assert.Equal(new(source[1, source.ColumnCount - 1], source[2, source.ColumnCount - 1]),
+            candidate.Timetable[SchoolDay.Friday, friday].Value);
+    }
+
+    [Fact]
+    public void ElevenBeforeMondayIsOutsideThePeriodRange()
+    {
+        var source = ImportFixtures.School(prefix: 1, teachers: 1);
+        source[1][0] = "11";
+        var candidate = Assert.Single(SchoolTimetableImporter.Import(new(source)));
+        Assert.Equal(new(source[2][1], source[3][1]), candidate.Timetable[SchoolDay.Monday, 1].Value);
+    }
+
+    [Fact]
+    public void MissingSchoolHeaderDescribesTheMaximumWithoutRequiringASevenPeriodDay()
+    {
+        var error = Assert.Throws<FormatException>(() =>
+            SchoolTimetableImporter.Import(ImportFixtures.SchoolDays(7, 7, 7, 7)));
+        Assert.Contains("최대 10교시", error.Message);
+    }
+
+    [Fact]
+    public void CanonicalRejectsElevenCompletePeriods() =>
+        Assert.Throws<FormatException>(() => CanonicalTimetableImporter.Import(new(ImportFixtures.Canonical(11))));
 
     [Theory]
     [InlineData("period")]

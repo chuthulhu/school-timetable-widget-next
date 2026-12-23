@@ -31,6 +31,9 @@ Only trailing pairs from period eight onward may be empty. A half-filled row
 or an interior gap blocks Apply. Unchanged fields keep the stored schedule and
 any hidden tail. Editing times saves only the entered prefix. A visible class
 without a time stays on the timetable and does not count toward status.
+Both date and vacation schedule editors show `시각이 없는 교시는 이 날 수업으로 계산하지 않습니다.`
+only when the semester displays eight or more periods. The stored date or
+vacation schedule length does not affect this note.
 
 ### 일과 › 방학 기간 설정...
 

@@ -49,6 +49,29 @@ public class VacationEditorTests
     private static readonly DateOnly Today = new(2026, 12, 31);
     private static readonly VacationPeriod Winter = new(Guid.NewGuid(), "겨울", Today, new(2027, 2, 28), null, null);
 
+    [Theory]
+    [InlineData(7, 10, Visibility.Collapsed)]
+    [InlineData(8, 7, Visibility.Visible)]
+    [InlineData(10, 10, Visibility.Visible)]
+    public void MissingTimeNoteFollowsVisibleRowsEvenWhenVacationTimesDiffer(int visible, int stored, Visibility expected)
+        => HighlightTestDispatcher.Run(() =>
+    {
+        var schedule = VariablePeriodEditorTests.Schedule(visible);
+        var target = new RuntimeVacations([Winter.WithSchedule(VariablePeriodEditorTests.Schedule(stored))],
+            getBaseSchedule: () => schedule);
+        var window = new VacationEditorWindow(new(target, DayFixtures.Week(), () => Today));
+        try
+        {
+            Drain(window);
+            var panel = (StackPanel)window.FindName("SchedulePanel");
+            Assert.Equal(Visibility.Visible, panel.Visibility);
+            var note = Assert.Single(panel.Children.OfType<TextBlock>(),
+                block => block.Text == "시각이 없는 교시는 이 날 수업으로 계산하지 않습니다.");
+            Assert.Equal(expected, note.Visibility);
+        }
+        finally { window.Close(); }
+    });
+
     [Fact]
     public void VacationScheduleInputsSurviveTogglesModeAndSelectionChanges() => HighlightTestDispatcher.Run(() =>
     {

@@ -923,7 +923,8 @@ profiles/groups, semester sets and persistence remain future work.
 - All values/projections update before notifications; stable cells preserve current
   highlight. Shared clock/status pipeline is unchanged; no additional timer.
 - Context menu and view-scoped Ctrl+V; editor TextBox paste remains separate.
-  Explicit template copy produces 8×11 TSV. No permanent toolbar redesign.
+  Explicit template copy originally produced 8×11 TSV. [ADR 0040](adr/0040-variable-period-count.md)
+  extends it to the active semester's row count.
 - Automated/object evidence and approved limited user native UX are documented in
   [Bulk Timetable Input](TIMETABLE-BULK-INPUT.md), with [ADR 0007](adr/0007-bulk-timetable-input.md).
   Earlier milestone descriptions are historical; their “not implemented” statements
@@ -1552,3 +1553,13 @@ Unchanged fields preserve the original schedule. `VacationEditSession` captures
 the semester schedule through `RuntimeVacations` at open. It uses that snapshot for
 row counts and initial times, then validates enabled schedules before saving the
 whole list. Vacation times remain independent of supplementary classes.
+
+Spreadsheet candidates and share packages keep the source period count separate
+from the padded week. A blank final row still participates in replacement.
+`TimetableImportSession` combines the source and captured base week once per
+selection. It previews the semester's visible rows and submits the same immutable
+week for persistence. A change in visible count invalidates the preview.
+`TimetableDataPackage.ApplyTo` takes the selected schedule as a whole before
+computing the common timetable range. Both paths use `WithFirstPeriodsFrom` to
+preserve later lessons. See [bulk input](TIMETABLE-BULK-INPUT.md) and
+[share files](DATA-INTERCHANGE.md).

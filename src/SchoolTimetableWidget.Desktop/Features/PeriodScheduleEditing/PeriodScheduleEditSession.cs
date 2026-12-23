@@ -34,6 +34,7 @@ public sealed class PeriodScheduleEditSession : ObservableObject
     }
 
     public ReadOnlyObservableCollection<PeriodDraftRow> Rows { get; }
+    public bool HasOptionalTimes => _fixedVisibleCount && Rows.Count > PeriodSchedule.MinPeriods;
     public bool CanAddPeriod => !IsClosed && !_fixedVisibleCount && Rows.Count < PeriodSchedule.MaxPeriods;
     public bool CanRemoveLastPeriod => !IsClosed && !_fixedVisibleCount && Rows.Count > PeriodSchedule.MinPeriods;
     public string HiddenContentNotice => _hasHiddenContent?.Invoke(Rows.Count) == true

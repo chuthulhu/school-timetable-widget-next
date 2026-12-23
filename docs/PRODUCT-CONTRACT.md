@@ -95,7 +95,7 @@ A1–A9, P1–P10 및 연결된 MATCH/COMPATIBLE/REDESIGN의 제품 수준 계�
 | --- | --- | --- | --- |
 | A1 | APPROVED | 일반 사용자 단위 설치형 기본 배포, Windows 시작 시 실행 옵션, 정상 uninstall, Portable 초기 필수 아님 | installer technology와 updater library는 DEFERRED; autostart 기본 OFF는 P7 |
 | A2 | APPROVED | 월~금 × 학기별 7~10교시. 각 칸은 독립적이며 반복 문자열로 병합을 추론하지 않는다. 가져올 때 문자열을 보존한다. | ADR 0040. 향후 병합 요구가 생기면 새 metadata 기능으로 별도 검토 |
-| A3 | APPROVED | QR 기능 제외. 공유는 PC ↔ PC 파일 기반을 기본으로 함 | timetable/time 선택 공유 상세는 P10, 파일 format은 DEFERRED |
+| A3 | APPROVED | QR 기능 제외. 공유는 PC ↔ PC 파일 기반을 기본으로 함 | 선택 공유는 P10, 파일 형식은 ADR 0025·0040 |
 | A4 | APPROVED | Current Status Header: 요일 헤더 위의 독립된 고정 높이 영역에 현재 시각 `HH:mm:ss`(24시간제)와 학교 시간 상태를 항상 함께 표시 | countdown 의미는 A7, 한국어 presentation text는 A8; font/layout 구현, Upcoming 보조 강조는 DEFERRED |
 | A5 | APPROVED | Application Clock / Standard Time Source: 공통 앱 시간원, KRISS 대한민국 표준시(KST) 우선, PC local time으로 즉시 시작 및 초기 동기화 불가 시 fallback, Windows system clock 변경 금지 | [ADR 0004](adr/0004-application-time-source.md), 2026-09-29 [ADR 0024](adr/0024-kriss-application-clock-sync.md)로 NTP/monotonic/last-good/retry/resume 상세 확정 |
 | A6 | APPROVED | BeforeFirstPeriod, InPeriod, Break, AfterLastPeriod, Weekend, Vacation의 6개 상태와 아래 current/next/transition 계약 | ADR 0039에서 Vacation 추가. A7 countdown 계산과 표시 문구는 별도 책임 |
@@ -116,7 +116,7 @@ A1–A9, P1–P10 및 연결된 MATCH/COMPATIBLE/REDESIGN의 제품 수준 계�
 | P7 | APPROVED | 신규 설치 autostart OFF, tray에서 명시적 활성화 | OS registration이 source of truth; migration true로 자동 등록 금지; ADR 0021 |
 | P8 | APPROVED | source 표시 → read-only parse → validation → 변환 preview/report → 사용자 선택 → 새 profile 1회 commit | 원본 불변, partial import 금지, corrupt ≠ missing, 자동 재import 금지 |
 | P9 | APPROVED | 전체 profile backup/restore 및 legacy backup importer, committed revision 하나에서 backup | 전체 검증 후 restore, 실패 시 기존 상태 유지/완전 rollback; format 상세 DEFERRED |
-| P10 | APPROVED | timetable와 period/time settings를 선택적으로 파일 공유 | PC ↔ PC 파일 방식 자체는 A3 APPROVED; QR 제외; format DEFERRED |
+| P10 | APPROVED | 시간표와 일과 시각을 선택적으로 파일 공유 | ADR 0025·0040. 공유 파일 v1·v2 읽기, v2 쓰기. 사용자용 메뉴와 대화상자는 보류 |
 
 ## MATCH Product Contracts
 
@@ -541,9 +541,14 @@ Manifest/schema/checksum, archive 여부, naming, durability/recovery 구현은 
 
 ## Sharing Scope
 
-[ADR 0040](adr/0040-variable-period-count.md) 적용 단계에서는 공유 v1과 기존 가져오기 양식의
-1~7교시 형식을 유지한다. 적용하면 선택한 항목의 1~7교시만 바뀐다. 나머지 시간표와 일과 시각은
-유지하며, 이어지는 교시와 겹치면 전체 적용을 거부한다.
+[ADR 0040](adr/0040-variable-period-count.md)에 따라 공유 파일 v1은 7교시로만 읽고,
+v2는 7~10교시로 읽고 쓴다. 내보낼 때는 학기에 보이는 교시만 담는다. 시간표와 일과가
+함께 있으면 교시 수가 같아야 한다.
+
+일과를 선택하면 파일의 일과 전체로 학기 일과를 바꾼다. 기존 학기의 뒤쪽 시각은 붙이지 않는다.
+일과를 선택하지 않으면 기존 일과를 유지한다. 시간표를 선택하면 파일과 적용 후 학기의 교시 수 중
+작은 쪽까지만 기본 시간표를 바꾼다. 이후 수업은 그대로 저장한다. 교시 수가 줄어 가려진 수업은
+교시를 다시 늘리면 보인다.
 
 **APPROVED — A3:** PC ↔ PC 파일 기반 공유. QR 생성/이미지 import/camera scan 제외.
 **APPROVED — P10:** timetable와 period/time settings를 각각 또는 함께 내보내고 가져온다.
@@ -551,7 +556,7 @@ Manifest/schema/checksum, archive 여부, naming, durability/recovery 구현은 
 가져올 범위, 대체/누락 보충 결과를 먼저 보여주며 취소/실패는 기존 committed state를 바꾸지 않는다.
 원시 timetable JSON은 C3에 따라 처리한다. Legacy sharing JSON envelope 지원 상세는 C7의 DEFERRED 후보이며,
 지원할 경우 raw timetable과 구분한다. P10의 선택적 파일 export/import 기능 자체는 APPROVED다.
-새 파일 format, versioning, 부분 time 항목의 정확한 대체/보충 UX는 DEFERRED다.
+사용자용 파일 선택과 적용 전 미리보기 화면은 DEFERRED다.
 
 2026-10-07 data-processing follow-up: [ADR 0025](adr/0025-data-interchange-foundation.md)
 defines `.stwshare` v1 with complete optional timetable/period components, strict UTF-8
@@ -690,20 +695,24 @@ Bulk Input의 별도 future 요구는 ARCHITECTURE/FEATURE-MAP에 기록한다.
 
 ## Bulk Timetable Input — approved 2026-09-10
 
-The user authorized explicit School and Canonical spreadsheet text import,
-canonical template copy, candidate selection, preview and atomic Apply of the
-seven source rows. [ADR 0007](adr/0007-bulk-timetable-input.md) records the detection,
-validation, clipboard and ownership decisions within that request.
+The user authorized School and Canonical spreadsheet text import, template copy,
+candidate selection, preview and atomic Apply. [ADR 0007](adr/0007-bulk-timetable-input.md)
+defines detection and confirmation. [ADR 0040](adr/0040-variable-period-count.md)
+extends both modes to 7–10 periods.
 
-- Both importers read 35 independent SchoolDay/PeriodNumber slots and preserve
-  SubjectText/ClassText. The padded rows are outside the import.
+- Both importers preserve SubjectText/ClassText and the source row count K,
+  including trailing blanks. The semester has N visible periods.
 - School detects a unique sequence of five day groups at any column, validates
   available weekday evidence and offers structurally supported two-row candidates.
-  A shorter day contributes empty cells through period seven.
+  K is the greater of seven and the longest day. Name every day that ends
+  before K and fill its missing cells through K.
   Ambiguity requires explicit selection/confirmation or a validation error.
-- Canonical validates exact 8×11 shape, exact headers and ordered 1–7 period rows.
-- Preview never changes the active week. Explicit Apply replaces the first seven
-  rows once. Cancel/X/Escape and invalid input leave the week unchanged.
+- Canonical copy produces (N+1)×11. Import requires (K+1)×11 with exact headers
+  and ordered labels 1–K.
+- Preview shows the resulting N rows. Apply replaces rows 1–min(K,N) once.
+  Explain retained rows when K < N. Warn if any out-of-range source cell has
+  content when K > N. Preserve all hidden rows. Cancel/X/Escape and invalid
+  input leave the week unchanged.
 - Clipboard copy occurs only through an explicit template-copy action. The editor
   retains ordinary text paste; whole-table Ctrl+V belongs only to the timetable.
 - Apply saves the active semester before publishing. Date overrides and vacations survive.
