@@ -1,4 +1,6 @@
+using SchoolTimetableWidget.Core.Features.Timetable;
 using SchoolTimetableWidget.Desktop.Features.DateOverrides;
+using SchoolTimetableWidget.Desktop.Features.Vacations;
 
 namespace SchoolTimetableWidget.Desktop.Features.Timetable;
 
@@ -10,20 +12,50 @@ public sealed class WeeklyTimetableEditor
     internal WeeklyTimetableEditor(WeeklyTimetableViewModel owner) => _owner = owner;
 
     public DateOverrideEditor? DateEditor { get; set; }
+    public RuntimeVacations? Vacations { get; set; }
 
     public CellEditSession? ActiveSession { get; private set; }
+
+    public string? GetEditBlock(TimetableCellViewModel cell) => EditBlock(ColumnFor(_owner.GetSlot(cell).Day));
+
+    private TimetableDateColumn? ColumnFor(SchoolDay day) => _owner.Columns.FirstOrDefault(c => c.Day == day);
+
+    private static string? EditBlock(TimetableDateColumn? column) =>
+        column is { Vacation.IsEmpty: true, IsDateOverride: false }
+            ? "방학 중인 날짜입니다. 이 날짜만 수업을 넣으려면 일과 > 날짜별 예외 설정을 사용해 주세요."
+            : null;
 
     public CellEditSession BeginEdit(TimetableCellViewModel cell)
     {
         if (ActiveSession is not null) throw new InvalidOperationException("A cell edit is already open.");
         var semesterId = _owner.GetSemesterId?.Invoke();
         var slot = _owner.GetSlot(cell);
+        var column = ColumnFor(slot.Day);
+        if (EditBlock(column) is { } block) throw new InvalidOperationException(block);
         CellEditSession session;
         var label = $"{_owner.WeekdayHeaders[(int)slot.Day]}요일 {slot.PeriodNumber}교시";
-        if (_owner.Columns.FirstOrDefault(c => c.Day == slot.Day)?.DateOverride is { Timetable: not null } dateOverride)
+        if (column?.DateOverride is { HasTimetable: true } dateOverride)
         {
             if (DateEditor is null) throw new InvalidOperationException("Date editing is not configured.");
-            session = DateEditor.CreateCellSession(dateOverride, slot.PeriodNumber, label);
+            session = dateOverride.TimetableSourceDay is { } source
+                ? DateEditor.CreateLinkedCellSession(column, slot.PeriodNumber, _owner.WeekdayHeaders[(int)source],
+                    () => _owner.IsCurrentSource(column))
+                : DateEditor.CreateCellSession(dateOverride, slot.PeriodNumber, label);
+        }
+        else if (column?.Vacation is { Supplementary: { } week } vacation)
+        {
+            var vacations = Vacations ?? throw new InvalidOperationException("Vacation editing is not configured.");
+            string? error = null;
+            session = new($"편집 대상: {vacation.Name} 보충 시간표", week[slot.Day, slot.PeriodNumber].Value, value =>
+            {
+                error = null;
+                if (semesterId != _owner.GetSemesterId?.Invoke() || !_owner.IsCurrentSource(column)) return false;
+                var items = vacations.Items;
+                var changed = vacation.WithSupplementary(week.WithCellValue(slot.Day, slot.PeriodNumber, value));
+                if (vacations.TryReplaceAll(items, items.Select(v => v == vacation ? changed : v).ToArray())) return true;
+                error = vacations.CommitError;
+                return false;
+            }, () => error);
         }
         else
         {

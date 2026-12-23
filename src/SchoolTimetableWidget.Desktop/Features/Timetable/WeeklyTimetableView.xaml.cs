@@ -159,6 +159,11 @@ public partial class WeeklyTimetableView : UserControl
             Window.GetWindow(this) is not { IsVisible: true } owner) return;
         e.Handled = true;
         if (model.Editor.ActiveSession is not null) return;
+        if (model.Editor.GetEditBlock(cell) is { } block)
+        {
+            MessageBox.Show(owner, block, "시간표 셀 편집", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
         var session = model.Editor.BeginEdit(cell);
         try
         {

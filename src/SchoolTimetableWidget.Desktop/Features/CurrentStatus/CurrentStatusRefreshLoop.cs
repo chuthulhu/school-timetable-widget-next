@@ -127,8 +127,11 @@ public sealed class CurrentStatusRefreshLoop : IDisposable
                     ?? throw new InvalidOperationException("Effective configuration is required.");
             if (effective is not null && effective.Date != snapshot.Date)
                 throw new InvalidOperationException("Effective configuration has a different date.");
-            var schedule = effective?.Schedule.Periods ?? _getSchedule();
-            var status = CurrentStatusResolver.Resolve(snapshot, schedule);
+            var schedule = effective?.ActivePeriods ?? _getSchedule();
+            var status = effective is { IsVacationDay: true } &&
+                snapshot.Date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)
+                ? CurrentStatusResult.Vacation()
+                : CurrentStatusResolver.Resolve(snapshot, schedule);
             var countdown = CurrentStatusCountdownCalculator.Calculate(snapshot, status);
             var text = CurrentStatusHeaderFormatter.Format(snapshot, status, countdown, schedule, _getLunch?.Invoke() ?? false);
             var slot = CurrentTimetableSlot.From(snapshot, status);

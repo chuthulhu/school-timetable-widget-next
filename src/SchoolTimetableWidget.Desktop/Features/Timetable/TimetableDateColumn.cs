@@ -9,13 +9,15 @@ namespace SchoolTimetableWidget.Desktop.Features.Timetable;
 public sealed class TimetableDateColumn : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
 {
     private bool _isToday;
-    internal TimetableDateColumn(DateOnly date, string weekdayText,
-        DateSpecificOverride? dateOverride, IEnumerable<TimetableCellViewModel> cells, DateOnly? today)
+    internal TimetableDateColumn(DateOnly date, IReadOnlyList<string> weekdays,
+        DateSpecificOverride? dateOverride, VacationPeriod? vacation, IEnumerable<TimetableCellViewModel> cells, DateOnly? today)
     {
         Date = date;
         Day = (SchoolDay)((int)date.DayOfWeek - 1);
-        WeekdayText = weekdayText;
+        WeekdayText = dateOverride?.TimetableSourceDay is { } source
+            ? $"{weekdays[(int)Day]}({weekdays[(int)source]})" : weekdays[(int)Day];
         DateOverride = dateOverride;
+        Vacation = vacation;
         Cells = Array.AsReadOnly(cells.ToArray());
         _isToday = date == today;
     }
@@ -24,7 +26,8 @@ public sealed class TimetableDateColumn : CommunityToolkit.Mvvm.ComponentModel.O
     public string DateText => Date.ToString("M/d", CultureInfo.InvariantCulture);
     public string WeekdayText { get; }
     public DateSpecificOverride? DateOverride { get; }
-    public bool IsDateOverride => DateOverride?.Timetable is not null;
+    public VacationPeriod? Vacation { get; }
+    public bool IsDateOverride => DateOverride?.HasTimetable == true;
     public ReadOnlyCollection<TimetableCellViewModel> Cells { get; }
     public bool IsToday => _isToday;
     internal void UpdateToday(DateOnly today) => SetProperty(ref _isToday, Date == today, nameof(IsToday));

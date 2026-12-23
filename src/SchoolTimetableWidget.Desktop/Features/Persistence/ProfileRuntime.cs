@@ -5,6 +5,7 @@ using SchoolTimetableWidget.Core.Features.SchoolDays;
 using SchoolTimetableWidget.Desktop.Features.DateOverrides;
 using SchoolTimetableWidget.Desktop.Features.PeriodScheduleEditing;
 using SchoolTimetableWidget.Desktop.Features.Timetable;
+using SchoolTimetableWidget.Desktop.Features.Vacations;
 using SchoolTimetableWidget.Core.Features.DataInterchange;
 
 namespace SchoolTimetableWidget.Desktop.Features.Persistence;
@@ -23,12 +24,19 @@ public sealed class ProfileRuntime
         Timetable = new(initial.Timetable, session.SaveTimetable);
         Schedule = new(initial.Schedule, session.SaveSchedule);
         Overrides = new(initial.Overrides, session.SaveOverrides);
+        Vacations = new(initial.ActiveSemester.Vacations, session.SaveVacations, () =>
+        {
+            Timetable.RefreshDisplayedWeek();
+            _refresh();
+        });
         Timetable.GetSemesterId = () => Session.Current.ActiveSemesterId;
         Timetable.GetSemesterName = () => Session.Current.ActiveSemester.DisplayName;
         Schedule.GetSemesterId = () => Session.Current.ActiveSemesterId;
         Overrides.GetSemesterId = () => Session.Current.ActiveSemesterId;
+        Vacations.GetSemesterId = () => Session.Current.ActiveSemesterId;
         Semesters = new(session, PublishSemester, () => CanReplace);
         Timetable.ConfigureDateOverrides(Overrides.Get);
+        Timetable.ConfigureVacations(Vacations.Get);
         Lunch = new(refresh, initial.ShowLunch, session.SaveLunch);
         DateEditor = new(Overrides, () => Timetable.CommittedTimetable, () => Schedule.Current, date =>
         {
@@ -36,6 +44,7 @@ public sealed class ProfileRuntime
             refreshDate(date);
         });
         Timetable.Editor.DateEditor = DateEditor;
+        Timetable.Editor.Vacations = Vacations;
         ScheduleEditor = new(Schedule, refresh);
     }
     public SemesterManagement Semesters { get; }
@@ -44,6 +53,7 @@ public sealed class ProfileRuntime
     public WeeklyTimetableViewModel Timetable { get; }
     public RuntimePeriodSchedule Schedule { get; }
     public RuntimeDateOverrides Overrides { get; }
+    public RuntimeVacations Vacations { get; }
     public LunchPresentationOption Lunch { get; }
     public DateOverrideEditor DateEditor { get; }
     public PeriodScheduleEditor ScheduleEditor { get; }
@@ -82,6 +92,7 @@ public sealed class ProfileRuntime
     {
         // Set every canonical owner before any observer is notified.
         Overrides.RestoreValues(value.Overrides);
+        Vacations.RestoreValues(value.ActiveSemester.Vacations);
         Schedule.RestoreValue(value.Schedule);
         Lunch.RestoreValue(value.ShowLunch);
         Display.RestoreValues(value.Display, value.DisplayPresets);
@@ -90,6 +101,7 @@ public sealed class ProfileRuntime
     private void PublishSemester(ProfileSnapshot value)
     {
         Overrides.RestoreValues(value.Overrides);
+        Vacations.RestoreValues(value.ActiveSemester.Vacations);
         Schedule.RestoreValue(value.Schedule);
         Timetable.RestoreValue(value.Timetable);
         Timetable.NotifyRestored();
@@ -107,6 +119,7 @@ public sealed class ProfileRuntime
     {
         var semester = Session.Current.ActiveSemester;
         return EffectiveDayResolver.Resolve(date, semester.Timetable, semester.Schedule,
-            semester.Overrides.FirstOrDefault(e => e.Date == date)) with { SemesterId = semester.SemesterId };
+            semester.Overrides.FirstOrDefault(e => e.Date == date), semester.VacationOn(date))
+            with { SemesterId = semester.SemesterId };
     }
 }

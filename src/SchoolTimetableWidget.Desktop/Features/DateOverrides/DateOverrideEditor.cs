@@ -40,4 +40,25 @@ public sealed class DateOverrideEditor(RuntimeDateOverrides target, Func<WeeklyT
             return true;
         }, () => error);
     }
+
+    internal CellEditSession CreateLinkedCellSession(TimetableDateColumn column, int period,
+        string sourceWeekday, Func<bool> isCurrentSource)
+    {
+        var semesterId = target.GetSemesterId?.Invoke();
+        var date = column.Date;
+        var baseWeek = column.Vacation?.Supplementary is null ? getBaseTimetable() : null;
+        var baseline = new DayTimetable(column.Cells.Select(c => c.Value));
+        var label = FormattableString.Invariant($"편집 대상: {date:yyyy년 MM월 dd일} ({sourceWeekday}요일 시간표 연결 중)\n적용하면 이 날짜만 따로 바뀝니다.");
+        string? error = null;
+        return new(label, baseline[period], value =>
+        {
+            error = null;
+            if (semesterId != target.GetSemesterId?.Invoke() || !isCurrentSource() ||
+                baseWeek is not null && !ReferenceEquals(getBaseTimetable(), baseWeek)) return false;
+            var next = new DateSpecificOverride(date, baseline.WithCell(period, value), column.DateOverride!.Schedule);
+            if (!target.TryReplace(date, column.DateOverride, next)) { error = target.CommitError; return false; }
+            refreshAfterApply(date);
+            return true;
+        }, () => error);
+    }
 }
