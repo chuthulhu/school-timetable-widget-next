@@ -37,7 +37,7 @@ public class KrissRefreshIntegrationTests
             Assert.Equal(before[i].Modified, File.GetLastWriteTimeUtc(paths[i]));
         }
         using var json = JsonDocument.Parse(before[0].Bytes);
-        Assert.Equal(5, json.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(6, json.RootElement.GetProperty("schemaVersion").GetInt32());
     });
 
     [Fact]

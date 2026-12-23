@@ -45,6 +45,7 @@ public sealed class ProfileSession
     public string? SaveTimetable(WeeklyTimetable value) => Commit(Current.ReplaceSemester(Current.ActiveSemester.WithTimetable(value)));
     public string? SaveSchedule(PeriodSchedule value) => Commit(Current.ReplaceSemester(Current.ActiveSemester.WithSchedule(value)));
     public string? SaveOverrides(IReadOnlyCollection<DateSpecificOverride> value) => Commit(Current.ReplaceSemester(Current.ActiveSemester.WithOverrides(value)));
+    public string? SaveVacations(IReadOnlyCollection<VacationPeriod> value) => Commit(Current.ReplaceSemester(Current.ActiveSemester.WithVacations(value)));
     public string? SaveLunch(bool value) => Commit(new(Current.SemesterSets, Current.ActiveSemesterId, value, Current.Display, Current.DisplayPresets));
     public string? SaveDisplay(DisplayConfiguration value) => Commit(new(Current.SemesterSets, Current.ActiveSemesterId, Current.ShowLunch, value, Current.DisplayPresets));
     public string? SaveDisplay(DisplayConfiguration value, UserDisplayPresetLibrary presets) =>

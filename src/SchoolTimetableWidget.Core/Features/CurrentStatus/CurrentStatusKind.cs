@@ -7,4 +7,5 @@ public enum CurrentStatusKind
     Break,
     AfterLastPeriod,
     Weekend,
+    Vacation,
 }

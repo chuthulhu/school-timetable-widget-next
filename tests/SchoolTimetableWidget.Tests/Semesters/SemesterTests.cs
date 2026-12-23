@@ -18,6 +18,13 @@ public class SemesterTests
     {
         var data = profile["semesterSets"]![0]!.DeepClone().AsObject();
         data.Remove("semesterId"); data.Remove("displayName");
+        Assert.Empty(data["vacations"]!.AsArray());
+        data.Remove("vacations");
+        foreach (var entry in data["dateOverrides"]!.AsArray())
+        {
+            Assert.Null(entry!["timetableSourceDay"]);
+            Assert.True(entry.AsObject().Remove("timetableSourceDay"));
+        }
         data["presentation"] = profile["presentation"]!.DeepClone();
         return data;
     }
@@ -31,7 +38,7 @@ public class SemesterTests
     }
     [Theory]
     [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)]
-    public void OldProfilesMigrateExactlyWithoutStartupRewriteAndSaveV5(int version)
+    public void OldProfilesMigrateExactlyWithoutStartupRewriteAndSaveV6(int version)
     {
         using var temp = new TempProfile(); var bytes = UserPresetPersistenceTests.Fixture(version); File.WriteAllBytes(temp.File, bytes);
         var modified = File.GetLastWriteTimeUtc(temp.File);
@@ -40,8 +47,9 @@ public class SemesterTests
         Assert.Equal("기본 학기", item.DisplayName); Assert.Equal(item.SemesterId, session.Current.ActiveSemesterId);
         var old = JsonNode.Parse(bytes)!["profile"]!;
         var now = JsonNode.Parse(ProfileJson.Serialize(session.Current))!["profile"]!;
+        var legacy = LegacyFields(now);
         foreach (var field in new[] { "timetable", "periodSchedule", "dateOverrides" })
-            Assert.True(JsonNode.DeepEquals(old[field], now["semesterSets"]![0]![field]));
+            Assert.True(JsonNode.DeepEquals(old[field], legacy[field]));
         Assert.True(JsonNode.DeepEquals(old["presentation"], now["presentation"]));
         if (version == 4)
         {
@@ -64,7 +72,7 @@ public class SemesterTests
         Assert.Equal(bytes, File.ReadAllBytes(temp.File)); Assert.Equal(modified, File.GetLastWriteTimeUtc(temp.File));
         Assert.Null(session.SaveLunch(session.Current.ShowLunch));
         Assert.Equal(canonical, File.ReadAllBytes(temp.File));
-        Assert.Equal(5, JsonNode.Parse(canonical)!["schemaVersion"]!.GetValue<int>());
+        Assert.Equal(6, JsonNode.Parse(canonical)!["schemaVersion"]!.GetValue<int>());
     }
     [Theory]
     [InlineData(false)] [InlineData(true)]
@@ -130,7 +138,7 @@ public class SemesterTests
     [InlineData("empty")] [InlineData("null")] [InlineData("nullEntry")] [InlineData("duplicateId")] [InlineData("duplicateName")]
     [InlineData("blank")] [InlineData("long")] [InlineData("invalidId")] [InlineData("dangling")] [InlineData("nullActive")]
     [InlineData("badOtherWeek")] [InlineData("badOtherSchedule")] [InlineData("badOtherOverride")]
-    public void InvalidV5RejectsWholeProfileAndPreservesBytes(string kind)
+    public void InvalidV5OrV6RejectsWholeProfileAndPreservesBytes(string kind)
     {
         var node=JsonNode.Parse(ProfileJson.Serialize(Two()))!;var p=node["profile"]!;var items=p["semesterSets"]!.AsArray();
         switch(kind)
@@ -144,10 +152,28 @@ public class SemesterTests
             case "badOtherSchedule":items[1]!["periodSchedule"]![0]!["end"]="00:00:00.0000000";break;
             case "badOtherOverride":items[1]!["dateOverrides"]!.AsArray().Add(items[0]!["dateOverrides"]![0]!.DeepClone());items[1]!["dateOverrides"]![0]!["date"]="2026-09-12";break;
         }
-        using var temp=new TempProfile();var bytes=Encoding.UTF8.GetBytes(node.ToJsonString());File.WriteAllBytes(temp.File,bytes);
-        using var store=new JsonProfileStore(temp.Directory);var session=new ProfileSession(store);
-        Assert.Equal(ProfileLoadState.Invalid,session.LoadResult.State);Assert.Single(session.Current.SemesterSets);
-        Assert.NotNull(session.SaveLunch(true));Assert.Equal(bytes,File.ReadAllBytes(temp.File));
+        AssertRejected(node);
+        node["schemaVersion"] = 5;
+        foreach (var semester in items.OfType<JsonObject>())
+        {
+            semester.Remove("vacations");
+            foreach (var entry in semester["dateOverrides"]!.AsArray())
+                entry!.AsObject().Remove("timetableSourceDay");
+        }
+        AssertRejected(node);
+
+        static void AssertRejected(JsonNode document)
+        {
+            using var temp = new TempProfile();
+            var bytes = Encoding.UTF8.GetBytes(document.ToJsonString());
+            File.WriteAllBytes(temp.File, bytes);
+            using var store = new JsonProfileStore(temp.Directory);
+            var session = new ProfileSession(store);
+            Assert.Equal(ProfileLoadState.Invalid, session.LoadResult.State);
+            Assert.Single(session.Current.SemesterSets);
+            Assert.NotNull(session.SaveLunch(true));
+            Assert.Equal(bytes, File.ReadAllBytes(temp.File));
+        }
     }
     [Fact]
     public void FullBackupAndPreRestoreSnapshotContainEverySemesterAndActiveId()

@@ -270,11 +270,11 @@ public class CurrentStatusContractTests
     }
 
     [Fact]
-    public void ResultFactoriesEnforceTheFiveKindsAndTheirFieldInvariants()
+    public void ResultFactoriesEnforceTheSixKindsAndTheirFieldInvariants()
     {
         Assert.Equal(
             new[] { CurrentStatusKind.BeforeFirstPeriod, CurrentStatusKind.InPeriod, CurrentStatusKind.Break,
-                CurrentStatusKind.AfterLastPeriod, CurrentStatusKind.Weekend },
+                CurrentStatusKind.AfterLastPeriod, CurrentStatusKind.Weekend, CurrentStatusKind.Vacation },
             Enum.GetValues<CurrentStatusKind>());
         var period = new PeriodDefinition(3, new TimeOnly(8, 0), new TimeOnly(8, 50));
         AssertStatus(CurrentStatusResult.BeforeFirstPeriod(period),
@@ -285,6 +285,7 @@ public class CurrentStatusContractTests
             CurrentStatusKind.Break, null, 3, period.Start);
         AssertStatus(CurrentStatusResult.AfterLastPeriod(), CurrentStatusKind.AfterLastPeriod, null, null, null);
         AssertStatus(CurrentStatusResult.Weekend(), CurrentStatusKind.Weekend, null, null, null);
+        AssertStatus(CurrentStatusResult.Vacation(), CurrentStatusKind.Vacation, null, null, null);
         Assert.Throws<ArgumentNullException>(() => CurrentStatusResult.BeforeFirstPeriod(null!));
         Assert.Throws<ArgumentNullException>(() => CurrentStatusResult.InPeriod(null!));
         Assert.Throws<ArgumentNullException>(() => CurrentStatusResult.Break(null!));
