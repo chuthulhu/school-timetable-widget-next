@@ -97,7 +97,7 @@ public class DisplayPersistenceTests
             Assert.Equal(original, File.ReadAllBytes(temp.File)); Assert.Equal(modified, File.GetLastWriteTimeUtc(temp.File));
             Assert.Null(profile.SaveDisplay(DisplayPresets.Create(DisplayPreset.Digital)));
             var saved = JsonNode.Parse(File.ReadAllBytes(temp.File))!;
-            Assert.Equal(5, saved["schemaVersion"]!.GetValue<int>());
+            Assert.Equal(6, saved["schemaVersion"]!.GetValue<int>());
             saved["profile"]!.AsObject().Remove("display");
             saved["profile"]!.AsObject().Remove("displayPresets");
             Assert.True(JsonNode.DeepEquals(expected, Semesters.SemesterTests.LegacyFields(saved["profile"]!)));

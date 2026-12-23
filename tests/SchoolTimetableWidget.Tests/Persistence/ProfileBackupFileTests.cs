@@ -52,7 +52,7 @@ public class ProfileBackupFileTests
         var root = JsonNode.Parse(bytes)!;
         Assert.Equal(new[] { "backupFileVersion", "profileSchemaVersion", "profile" }, root.AsObject().Select(p => p.Key));
         Assert.Equal(1, root["backupFileVersion"]!.GetValue<int>());
-        Assert.Equal(5, root["profileSchemaVersion"]!.GetValue<int>());
+        Assert.Equal(6, root["profileSchemaVersion"]!.GetValue<int>());
     }
 
     [Theory]
@@ -104,7 +104,7 @@ public class ProfileBackupFileTests
             case "empty": bytes = []; break;
             case "oversized": bytes = new byte[ProfileBackupFile.MaximumBytes + 1]; break;
             case "future": node["backupFileVersion"] = 2; break;
-            case "profileVersion": node["profileSchemaVersion"] = 6; break;
+            case "profileVersion": node["profileSchemaVersion"] = node["profileSchemaVersion"]!.GetValue<int>() + 1; break;
             case "missing": profile.AsObject().Remove("presentation"); break;
             case "timetable": profile["semesterSets"]![0]!["timetable"]!.AsArray().RemoveAt(0); break;
             case "period": profile["semesterSets"]![0]!["periodSchedule"]![0]!["end"] = "10:30:00.0000000"; break;

@@ -10,6 +10,7 @@ public sealed partial class JsonProfileStore : IProfileStore, IProfileRecoverySt
     private readonly Action<ProfileWriteStage>? _checkpoint;
     private FileStream? _lease;
     private byte[]? _expectedBytes;
+    private bool _upgradeBackupCreated;
     private bool _loaded;
     private bool _writable;
     private bool _disposed;
@@ -70,36 +71,37 @@ public sealed partial class JsonProfileStore : IProfileStore, IProfileRecoverySt
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_writable || _recoveryRequired || _lease is null) throw new IOException("This profile is not writable.");
         var bytes = ProfileJson.Serialize(snapshot);
-        PreserveSettingsBeforeUpgrade();
         WriteProfile(bytes);
         _state = ProfileLoadState.Loaded;
     }
 
-    private void PreserveSettingsBeforeUpgrade()
+    private void PreserveBeforeUpgrade()
     {
-        if (_expectedBytes is null) return;
+        if (_state != ProfileLoadState.Loaded || _expectedBytes is null || _upgradeBackupCreated) return;
         using var json = JsonDocument.Parse(_expectedBytes);
         var profile = json.RootElement.GetProperty("profile");
-        var v5 = json.RootElement.GetProperty("schemaVersion").GetInt32() == 5;
+        var version = json.RootElement.GetProperty("schemaVersion").GetInt32();
         bool Extended(string name) => profile.TryGetProperty("display", out var display) &&
             display.TryGetProperty("settings", out var settings) && settings.TryGetProperty(name, out _) &&
             profile.TryGetProperty("displayPresets", out var presets) &&
             presets.EnumerateArray().All(p => p.GetProperty("settings").TryGetProperty(name, out _));
-        var tableExtended = v5 && Extended("table");
-        var colorsExtended = tableExtended && Extended("colors");
-        if (colorsExtended && Extended("clock")) return;
-        VerifyUnchanged();
-        // Name the first extension the original lacks (table, colors, then the ADR 0037 clock layout).
-        var extension = !tableExtended ? "table" : !colorsExtended ? "colors" : "clock";
+        var extension = !Extended("table") ? "table" : !Extended("colors") ? "colors" :
+            !Extended("clock") ? "clock" : version < ProfileJson.CurrentVersion ? "schema6" : null;
+        if (extension is null) return;
         var path = Path.Combine(DirectoryPath, $"profile-before-{extension}-{Guid.NewGuid():N}.json");
-        using var backup = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        backup.Write(_expectedBytes);
-        backup.Flush(flushToDisk: true);
+        using (var backup = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            backup.Write(_expectedBytes);
+            backup.Flush(flushToDisk: true);
+        }
+        _upgradeBackupCreated = true;
     }
 
     private void WriteProfile(byte[] bytes)
     {
         VerifyUnchanged();
+        // Normal saves and explicit restores share the same first-write protection.
+        PreserveBeforeUpgrade();
         var temporary = Path.Combine(DirectoryPath, $".profile-{Guid.NewGuid():N}.tmp");
         try
         {

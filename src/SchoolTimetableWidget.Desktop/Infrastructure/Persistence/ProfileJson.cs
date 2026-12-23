@@ -13,6 +13,7 @@ namespace SchoolTimetableWidget.Desktop.Infrastructure.Persistence;
 /// <summary>Versioned storage DTOs. Domain values have no serialization attributes.</summary>
 public static class ProfileJson
 {
+    internal const int CurrentVersion = 6;
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -25,7 +26,7 @@ public static class ProfileJson
 
     public static byte[] Serialize(ProfileSnapshot value)
     {
-        var document = new DocumentV5(5, new ProfileV5(value.SemesterSets.Select(Semester.From).ToArray(),
+        var document = new DocumentV6(CurrentVersion, new ProfileV6(value.SemesterSets.Select(SemesterV6.From).ToArray(),
             value.ActiveSemesterId.ToString("D"), new Presentation(value.ShowLunch), DisplayV3.From(value.Display),
             value.DisplayPresets.Items.Select(UserPreset.From).ToArray()));
         var bytes = JsonSerializer.SerializeToUtf8Bytes(document, Options);
@@ -39,16 +40,17 @@ public static class ProfileJson
         using var json = JsonDocument.Parse(bytes.ToArray(), new JsonDocumentOptions { AllowDuplicateProperties = false });
         if (!json.RootElement.TryGetProperty("schemaVersion", out var version) || !version.TryGetInt32(out var number))
             throw new JsonException("Missing schema version.");
+        if (number is < 1 or > CurrentVersion) throw new UnsupportedProfileVersionException();
         ValidateTableShapes(json.RootElement);
-        if (number == 5)
+        if (number is 5 or CurrentVersion)
         {
-            var current = JsonSerializer.Deserialize<DocumentV5>(bytes, Options) ?? throw new JsonException("Null document.");
-            var p = current.Profile;
+            var p = number == 5
+                ? Upgrade(JsonSerializer.Deserialize<DocumentV5>(bytes, Options) ?? throw new JsonException("Null document."))
+                : JsonSerializer.Deserialize<DocumentV6>(bytes, Options)?.Profile ?? throw new JsonException("Null document.");
             return new(p.SemesterSets.Select(e => e is null ? throw new JsonException("Null semester.") : e.ToDomain()),
                 ParseId(p.ActiveSemesterId), p.Presentation.ShowLunchBetweenPeriods4And5, p.Display.ToValue(),
                 new UserDisplayPresetLibrary(p.DisplayPresets.Select(e => e is null ? throw new JsonException("Null preset.") : e.ToValue())));
         }
-        if (number is not (1 or 2 or 3 or 4)) throw new UnsupportedProfileVersionException();
         var document = number switch
         {
             1 => Upgrade(JsonSerializer.Deserialize<DocumentV1>(bytes, Options) ?? throw new JsonException("Null document.")),
@@ -57,7 +59,8 @@ public static class ProfileJson
             _ => JsonSerializer.Deserialize<Document>(bytes, Options) ?? throw new JsonException("Null document.")
         };
         var profile = document.Profile;
-        var semester = ReadSemester(ProfileSnapshot.DefaultSemesterId, "기본 학기", profile.Timetable, profile.PeriodSchedule, profile.DateOverrides);
+        var semester = new SemesterSet(ProfileSnapshot.DefaultSemesterId, "기본 학기", ReadWeek(profile.Timetable),
+            Period.ToDomain(profile.PeriodSchedule), UpgradeOverrides(profile.DateOverrides).Select(e => e.ToDomain()));
         return new([semester], semester.SemesterId, profile.Presentation.ShowLunchBetweenPeriods4And5, profile.Display.ToValue(),
             new UserDisplayPresetLibrary(profile.DisplayPresets.Select(p => p is null
                 ? throw new JsonException("Null user preset.") : p.ToValue())));
@@ -78,39 +81,73 @@ public static class ProfileJson
         }
     }
 
-    private static SemesterSet ReadSemester(Guid id, string name, Cell[] timetable, Period[] periods, Override[] dateOverrides)
+    private static WeeklyTimetable ReadWeek(Cell[] timetable) =>
+        new(timetable.Select(c => c is null ? throw new JsonException("Null cell.") : c.ToDomain()));
+
+    private sealed record DocumentV6(int SchemaVersion, ProfileV6 Profile);
+    private sealed record ProfileV6(SemesterV6[] SemesterSets, string ActiveSemesterId,
+        Presentation Presentation, DisplayV3 Display, UserPreset[] DisplayPresets);
+    private sealed record SemesterV6(string SemesterId, string DisplayName, Cell[] Timetable, Period[] PeriodSchedule,
+        OverrideV6[] DateOverrides, VacationDto[] Vacations)
     {
-        if (timetable.Any(c => c is null) || dateOverrides.Any(e => e is null)) throw new JsonException("Null array entry.");
-        var week = new WeeklyTimetable(timetable.Select(c => c.ToDomain()));
-        var schedule = Period.ToDomain(periods);
-        var overrides = dateOverrides.Select(entry =>
+        public static SemesterV6 From(SemesterSet value) => new(value.SemesterId.ToString("D"), value.DisplayName,
+            value.Timetable.Cells.Select(Cell.From).ToArray(), Period.From(value.Schedule),
+            value.Overrides.Select(OverrideV6.From).ToArray(), value.Vacations.Select(VacationDto.From).ToArray());
+        public SemesterSet ToDomain() => new(ParseId(SemesterId), DisplayName, ReadWeek(Timetable), Period.ToDomain(PeriodSchedule),
+            DateOverrides.Select(e => e is null ? throw new JsonException("Null override.") : e.ToDomain()),
+            Vacations.Select(v => v is null ? throw new JsonException("Null vacation.") : v.ToDomain()));
+    }
+    private sealed record VacationDto(string VacationId, string Name, DateOnly StartDate, DateOnly EndDate,
+        Cell[]? Timetable, LessonDto[] Lessons)
+    {
+        public static VacationDto From(VacationPeriod value) => new(value.VacationId.ToString("D"), value.Name,
+            value.Start, value.End, value.Supplementary?.Cells.Select(Cell.From).ToArray(),
+            value.Lessons.Select(LessonDto.From).ToArray());
+        public VacationPeriod ToDomain() => new(ParseId(VacationId), Name, StartDate, EndDate,
+            Timetable is null ? null : ReadWeek(Timetable),
+            Lessons.Select(row => row is null ? throw new JsonException("Null lesson.") : row.ToDomain()));
+    }
+    private sealed record LessonDto(DateOnly Date, int PeriodNumber, string SubjectText, string ClassText)
+    {
+        public static LessonDto From(VacationLesson lesson) =>
+            new(lesson.Date, lesson.PeriodNumber, lesson.Value.SubjectText, lesson.Value.ClassText);
+        public VacationLesson ToDomain() => new(Date, PeriodNumber, new(SubjectText, ClassText));
+    }
+    private sealed record OverrideV6(string Date, Cell[]? Timetable, Period[]? PeriodSchedule, string? TimetableSourceDay)
+    {
+        public static OverrideV6 From(DateSpecificOverride value) => new(value.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            value.Timetable?.Values.Select((v, i) => new Cell(value.Day.ToString(), i + 1, v.SubjectText, v.ClassText)).ToArray(),
+            value.Schedule is null ? null : Period.From(value.Schedule), value.TimetableSourceDay?.ToString());
+        public DateSpecificOverride ToDomain()
         {
-            var date = DateOnly.ParseExact(entry.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var date = DateOnly.ParseExact(Date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
             DayTimetable? day = null;
-            if (entry.Timetable is { } cells)
+            if (Timetable is { } cells)
             {
-                if (cells.Length != 7 || cells.Any(c => c is null)) throw new JsonException("Incomplete date timetable.");
+                if (cells.Length != WeeklyTimetable.PeriodCount || cells.Any(c => c is null)) throw new JsonException("Incomplete date timetable.");
                 var expectedDay = (SchoolDay)((int)date.DayOfWeek - 1);
                 var domain = cells.Select(c => c.ToDomain()).ToArray();
                 if (domain.Where((c, i) => c.Day != expectedDay || c.PeriodNumber != i + 1).Any())
                     throw new JsonException("Date timetable identity mismatch.");
                 day = new(domain.Select(c => c.Value));
             }
-            return new DateSpecificOverride(date, day, entry.PeriodSchedule is null ? null : Period.ToDomain(entry.PeriodSchedule));
-        });
-        return new(id, name, week, schedule, overrides);
+            return new(date, day, PeriodSchedule is null ? null : Period.ToDomain(PeriodSchedule),
+                TimetableSourceDay is null ? null : ParseName<SchoolDay>(TimetableSourceDay));
+        }
     }
+
     private sealed record DocumentV5(int SchemaVersion, ProfileV5 Profile);
-    private sealed record ProfileV5(Semester[] SemesterSets, string ActiveSemesterId,
+    private sealed record ProfileV5(SemesterV5[] SemesterSets, string ActiveSemesterId,
         Presentation Presentation, DisplayV3 Display, UserPreset[] DisplayPresets);
-    private sealed record Semester(string SemesterId, string DisplayName, Cell[] Timetable, Period[] PeriodSchedule, Override[] DateOverrides)
+    private sealed record SemesterV5(string SemesterId, string DisplayName, Cell[] Timetable, Period[] PeriodSchedule, Override[] DateOverrides);
+    private static OverrideV6[] UpgradeOverrides(Override[] entries) => entries.Select(e => e is null
+        ? throw new JsonException("Null override.") : new OverrideV6(e.Date, e.Timetable, e.PeriodSchedule, null)).ToArray();
+    private static ProfileV6 Upgrade(DocumentV5 old)
     {
-        public static Semester From(SemesterSet value) => new(value.SemesterId.ToString("D"), value.DisplayName,
-            value.Timetable.Cells.Select(Cell.From).ToArray(), Period.From(value.Schedule),
-            value.Overrides.Select(e => new Override(e.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                e.Timetable is null ? null : e.Timetable.Values.Select((v, i) => new Cell(e.Day.ToString(), i + 1, v.SubjectText, v.ClassText)).ToArray(),
-                e.Schedule is null ? null : Period.From(e.Schedule))).ToArray());
-        public SemesterSet ToDomain() => ReadSemester(ParseId(SemesterId), DisplayName, Timetable, PeriodSchedule, DateOverrides);
+        var p = old.Profile;
+        return new(p.SemesterSets.Select(s => s is null ? throw new JsonException("Null semester.") :
+            new SemesterV6(s.SemesterId, s.DisplayName, s.Timetable, s.PeriodSchedule, UpgradeOverrides(s.DateOverrides), [])).ToArray(),
+            p.ActiveSemesterId, p.Presentation, p.Display, p.DisplayPresets);
     }
 
     private sealed record Document(int SchemaVersion, Profile Profile);

@@ -12,6 +12,7 @@ public sealed partial class WeeklyTimetableViewModel : CommunityToolkit.Mvvm.Com
     private bool _publishing;
     private readonly Func<WeeklyTimetable, string?>? _persist;
     public Func<string>? GetSemesterName { get; set; }
+    internal Action? RefreshLinkedDay { get; set; }
     public Func<Guid>? GetSemesterId { get; set; }
     public string? CommitError { get; private set; }
 
@@ -61,10 +62,7 @@ public sealed partial class WeeklyTimetableViewModel : CommunityToolkit.Mvvm.Com
     {
         CommitError = null;
         if (_publishing || !ReferenceEquals(CommittedTimetable[baseline.Day, baseline.PeriodNumber], baseline)) return false;
-        var next = CommittedTimetable.WithCellValue(baseline.Day, baseline.PeriodNumber, value);
-        if ((CommitError = _persist?.Invoke(next)) is not null) return false;
-        Publish(ProjectViewedWeek(next), () => CommittedTimetable = next);
-        return true;
+        return TryPublishBase(CommittedTimetable.WithCellValue(baseline.Day, baseline.PeriodNumber, value));
     }
 
     /// <summary>UI-dispatcher transaction: prepare every projection before a single accepted-week swap.</summary>
@@ -74,8 +72,17 @@ public sealed partial class WeeklyTimetableViewModel : CommunityToolkit.Mvvm.Com
         ArgumentNullException.ThrowIfNull(baseline);
         ArgumentNullException.ThrowIfNull(replacement);
         if (_publishing || Editor.ActiveSession is not null || !ReferenceEquals(CommittedTimetable, baseline)) return false;
+        return TryPublishBase(replacement);
+    }
+
+    private bool TryPublishBase(WeeklyTimetable replacement)
+    {
         if ((CommitError = _persist?.Invoke(replacement)) is not null) return false;
         Publish(ProjectViewedWeek(replacement), () => CommittedTimetable = replacement);
+        // Only a link in an empty vacation derives today's active periods from base cells.
+        if (_actualDate is { } today && _getVacation(today) is { IsEmpty: true } &&
+            _getOverride(today)?.TimetableSourceDay is not null)
+            RefreshLinkedDay?.Invoke();
         return true;
     }
 

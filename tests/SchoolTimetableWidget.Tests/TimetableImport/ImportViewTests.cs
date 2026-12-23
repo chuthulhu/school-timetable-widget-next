@@ -101,7 +101,7 @@ public class ImportViewTests
         var target = new WeeklyTimetableViewModel(WeeklyTimetable.Empty());
         var view = new WeeklyTimetableView { DataContext = target, ImportActions = new(clipboard) };
         Layout(view);
-        Assert.Equal(6, view.CommandBindings.Count);
+        Assert.Equal(7, view.CommandBindings.Count);
         var binding = Assert.IsType<KeyBinding>(Assert.Single(view.InputBindings.Cast<InputBinding>()));
         Assert.Equal(Key.V, binding.Key); Assert.Equal(ModifierKeys.Control, binding.Modifiers);
         Assert.Same(TimetableImportCommands.School, binding.Command);
@@ -110,8 +110,8 @@ public class ImportViewTests
         Layout(menu);
         var entries = SchoolTimetableWidget.Desktop.Features.WidgetMenu.WidgetContextMenu.AllItems(menu).Where(m => m.Command is not null).ToArray();
         Assert.All(entries, entry => Assert.Same(view, entry.CommandTarget));
-        Assert.Equal(13, entries.Length);
-        Assert.Equal(new ICommand[] { TimetableImportCommands.School, TimetableImportCommands.Canonical, TimetableImportCommands.CopyTemplate, PeriodScheduleCommands.Edit, DateOverrideCommands.Edit, DateOverrideCommands.Lunch, SchoolTimetableWidget.Desktop.Features.DisplaySettings.DisplaySettingsCommands.Open, SchoolTimetableWidget.Desktop.Infrastructure.Windows.WindowPlacementCommands.Settings, SchoolTimetableWidget.Desktop.Infrastructure.Windows.WindowPlacementCommands.Reset, BackupCommands.Backup, BackupCommands.Restore, SchoolTimetableWidget.Desktop.Infrastructure.Windows.WindowPlacementCommands.ToggleMoveLock, SchoolTimetableWidget.Desktop.Features.TrayLifecycle.WidgetCommands.Hide }, entries.Select(m => m.Command));
+        Assert.Equal(14, entries.Length);
+        Assert.Equal(new ICommand[] { TimetableImportCommands.School, TimetableImportCommands.Canonical, TimetableImportCommands.CopyTemplate, PeriodScheduleCommands.Edit, DateOverrideCommands.Edit, SchoolTimetableWidget.Desktop.Features.Vacations.VacationCommands.Edit, DateOverrideCommands.Lunch, SchoolTimetableWidget.Desktop.Features.DisplaySettings.DisplaySettingsCommands.Open, SchoolTimetableWidget.Desktop.Infrastructure.Windows.WindowPlacementCommands.Settings, SchoolTimetableWidget.Desktop.Infrastructure.Windows.WindowPlacementCommands.Reset, BackupCommands.Backup, BackupCommands.Restore, SchoolTimetableWidget.Desktop.Infrastructure.Windows.WindowPlacementCommands.ToggleMoveLock, SchoolTimetableWidget.Desktop.Features.TrayLifecycle.WidgetCommands.Hide }, entries.Select(m => m.Command));
         Assert.True(TimetableImportCommands.School.CanExecute(null, view));
         TimetableImportCommands.CopyTemplate.Execute(null, view); // unshown view: fake adapter, no dialog
         Assert.Equal(1, clipboard.Writes);

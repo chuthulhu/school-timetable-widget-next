@@ -4,6 +4,10 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
 using SchoolTimetableWidget.Core.Features.SchoolDays;
+using SchoolTimetableWidget.Core.Features.Timetable;
+using SchoolTimetableWidget.Desktop.Features.Persistence;
+using SchoolTimetableWidget.Desktop.Infrastructure.Persistence;
+using SchoolTimetableWidget.Tests.Persistence;
 using SchoolTimetableWidget.Desktop.Features.DateOverrides;
 using SchoolTimetableWidget.Desktop.Features.CurrentStatus;
 using SchoolTimetableWidget.Desktop.Features.Timetable;
@@ -30,9 +34,13 @@ public class DateOverrideViewTests
             Assert.False(picker.IsEnabled); Assert.NotNull(window.Session);
             Assert.Equal(7, ((ItemsControl)window.FindName("TimetableRows")).Items.Count);
             Assert.Equal(7, ((ItemsControl)window.FindName("ScheduleRows")).Items.Count);
-            var timetable = (CheckBox)window.FindName("TimetableToggle"); var schedule = (CheckBox)window.FindName("ScheduleToggle");
+            var timetable = (RadioButton)window.FindName("DirectChoice"); var schedule = (CheckBox)window.FindName("ScheduleToggle");
+            Assert.True(((RadioButton)window.FindName("DefaultChoice")).IsChecked);
+            Assert.False(((ItemsControl)window.FindName("TimetableRows")).IsEnabled);
+            Assert.False(((ComboBox)window.FindName("SourceDay")).IsEnabled);
             Assert.False(timetable.IsChecked); Assert.False(schedule.IsChecked);
-            timetable.IsChecked = true; schedule.IsChecked = true; Drain(window);
+            timetable.SetCurrentValue(ToggleButton.IsCheckedProperty, true); schedule.IsChecked = true; Drain(window);
+            Assert.True(((ItemsControl)window.FindName("TimetableRows")).IsEnabled);
             Assert.True(window.Session.UseTimetable); Assert.True(window.Session.UseSchedule);
             var fields = Descendants<TextBox>((ItemsControl)window.FindName("TimetableRows")).ToArray();
             Assert.Equal(14, fields.Length); Assert.All(fields, f => Assert.True(f.AcceptsReturn));
@@ -45,8 +53,111 @@ public class DateOverrideViewTests
             Assert.True(window.Session.IsApplied); Assert.Equal(1, refreshes);
             Assert.Equal("한글\n수업", store.Get(DayFixtures.Monday)!.Timetable![1].SubjectText);
             Assert.Equal(" 반 ", store.Get(DayFixtures.Monday)!.Timetable![1].ClassText);
+            Assert.Null(store.Get(DayFixtures.Monday)!.TimetableSourceDay);
         }
         finally { window.Close(); }
+    });
+    [Fact]
+    public void LinkReopensWithResolvedRowsAndDefaultKeepsIndependentTimes() => HighlightTestDispatcher.Run(() =>
+    {
+        var date = DayFixtures.Monday.AddDays(2);
+        var store = new RuntimeDateOverrides([new(date, DayFixtures.Day(), DayFixtures.ShortSchedule())]);
+        var editor = new DateOverrideEditor(store, DayFixtures.Week, DayFixtures.Schedule, _ => { });
+        var window = new DateOverrideEditorWindow(editor, date);
+        Click(window, "BeginButton"); Layout((FrameworkElement)window.Content);
+        Assert.True(((RadioButton)window.FindName("DirectChoice")).IsChecked);
+        ((RadioButton)window.FindName("LinkedChoice")).SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+        Drain(window);
+        var source = (ComboBox)window.FindName("SourceDay");
+        Assert.True(source.IsEnabled);
+        Assert.Equal(WeeklyTimetable.DayCount, source.Items.Count);
+        Assert.Equal(new[] { "월", "화", "수", "목", "금" }, source.Items.Cast<WeekdayChoice>().Select(d => d.Label));
+        Assert.False(((ItemsControl)window.FindName("TimetableRows")).IsEnabled);
+        source.SelectedIndex = (int)SchoolDay.Friday;
+        Click(window, "ApplyButton");
+        var link = store.Get(date)!;
+        Assert.Null(link.Timetable);
+        Assert.Equal(SchoolDay.Friday, link.TimetableSourceDay);
+        Assert.Equal(DayFixtures.ShortSchedule().Periods.Select(p => (p.Start, p.End)), link.Schedule!.Periods.Select(p => (p.Start, p.End)));
+
+        window = new DateOverrideEditorWindow(editor, date);
+        Click(window, "BeginButton"); Layout((FrameworkElement)window.Content);
+        Assert.True(((RadioButton)window.FindName("LinkedChoice")).IsChecked);
+        Assert.Equal((int)SchoolDay.Friday, ((ComboBox)window.FindName("SourceDay")).SelectedIndex);
+        Assert.Equal("Friday-1", window.Session!.TimetableRows[0].SubjectText);
+        ((RadioButton)window.FindName("DefaultChoice")).SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+        Click(window, "ApplyButton");
+        Assert.False(store.Get(date)!.HasTimetable);
+        Assert.Equal(link.Schedule.Periods.Select(p => (p.Start, p.End)), store.Get(date)!.Schedule!.Periods.Select(p => (p.Start, p.End)));
+    });
+
+    [Theory]
+    [InlineData(false, false, "", "")]
+    [InlineData(false, true, "Friday-1", "Friday-3")]
+    [InlineData(true, false, "월 보충", "날짜 수업")]
+    [InlineData(true, true, "금 보충", "")]
+    public void DirectDraftStartsFromDisplayedVacationDateEvenOutsideViewedWeek(bool classes, bool linked,
+        string subject, string third)
+    {
+        using var temp = new TempProfile(); using var store = new JsonProfileStore(temp.Directory);
+        var runtime = new ProfileRuntime(new(store), () => { }, _ => { });
+        var date = DayFixtures.Monday;
+        runtime.Timetable.UpdateCurrent(date.AddDays(10), null);
+        Assert.True(runtime.Timetable.TryReplaceTimetable(runtime.Timetable.CommittedTimetable, DayFixtures.Week()));
+        var week = WeeklyTimetable.Empty().WithCellValue(SchoolDay.Monday, 1, new("월 보충", "A"))
+            .WithCellValue(SchoolDay.Friday, 1, new("금 보충", "B"));
+        Assert.True(runtime.Vacations.TryReplaceAll(runtime.Vacations.Items,
+            [new(Guid.NewGuid(), "방학", date, date, classes ? week : null,
+                classes ? [new(date, 3, new("날짜 수업", ""))] : null)]));
+        if (linked) Assert.True(runtime.Overrides.TryReplace(date, null, new(date, null, null, SchoolDay.Friday)));
+        var session = runtime.DateEditor.CreateSession(date);
+        Assert.Equal(subject, session.TimetableRows[0].SubjectText);
+        Assert.Equal(third, session.TimetableRows[2].SubjectText);
+        session.UseTimetable = true;
+        Assert.True(session.TryApply());
+        var entry = runtime.Overrides.Get(date)!;
+        Assert.Null(entry.TimetableSourceDay);
+        Assert.Equal(subject, entry.Timetable![1].SubjectText);
+        Assert.Equal(third, entry.Timetable[3].SubjectText);
+    }
+
+    [Fact]
+    public void FailedLinkedSaveKeepsChoiceAndRejectsChangedVacationOnRetry()
+    {
+        var date = DayFixtures.Monday;
+        var vacation = new VacationPeriod(Guid.NewGuid(), "겨울", date, date, null, null);
+        var attempts = 0;
+        var store = new RuntimeDateOverrides(persist: _ => { attempts++; return "저장하지 못했습니다."; });
+        var editor = new DateOverrideEditor(store, DayFixtures.Week, DayFixtures.Schedule,
+            _ => throw new Exception("No refresh"), _ => vacation);
+        var draft = editor.CreateSession(date);
+        draft.UseLinked = true;
+        draft.SourceDay = SchoolDay.Friday;
+        Assert.False(draft.TryApply());
+        Assert.Equal("저장하지 못했습니다.", draft.ErrorText);
+        Assert.False(draft.IsClosed);
+        Assert.True(draft.UseLinked);
+        Assert.Equal(SchoolDay.Friday, draft.SourceDay);
+        vacation = null;
+        Assert.False(draft.TryApply());
+        Assert.Contains("변경", draft.ErrorText);
+        Assert.Null(store.Get(date));
+        Assert.Equal(1, attempts);
+    }
+
+    [Fact]
+    public void RemoveLinkedTimetableResetsChoiceButOnlyApplyClearsTheEntry() => HighlightTestDispatcher.Run(() =>
+    {
+        var link = new DateSpecificOverride(DayFixtures.Monday, null, DayFixtures.Schedule(), SchoolDay.Monday);
+        var store = new RuntimeDateOverrides([link]);
+        var window = new DateOverrideEditorWindow(new(store, DayFixtures.Week, DayFixtures.Schedule, _ => { }), link.Date);
+        Click(window, "BeginButton"); Layout((FrameworkElement)window.Content);
+        Click(window, "RemoveButton"); Drain(window);
+        Assert.True(((RadioButton)window.FindName("DefaultChoice")).IsChecked);
+        Assert.False(((CheckBox)window.FindName("ScheduleToggle")).IsChecked);
+        Assert.Same(link, store.Get(link.Date));
+        Click(window, "ApplyButton");
+        Assert.Null(store.Get(link.Date));
     });
     [Theory]
     [InlineData(false)] [InlineData(true)]

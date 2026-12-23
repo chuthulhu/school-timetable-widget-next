@@ -13,6 +13,7 @@ using SchoolTimetableWidget.Desktop.Features.Semesters;
 using SchoolTimetableWidget.Desktop.Features.Timetable;
 using SchoolTimetableWidget.Desktop.Features.TimetableImport;
 using SchoolTimetableWidget.Desktop.Features.TrayLifecycle;
+using SchoolTimetableWidget.Desktop.Features.Vacations;
 using SchoolTimetableWidget.Desktop.Features.WidgetMenu;
 using SchoolTimetableWidget.Desktop.Features.WindowPlacement;
 using SchoolTimetableWidget.Desktop.Infrastructure.Persistence;
@@ -39,7 +40,7 @@ public class WidgetContextMenuTests
             Assert.Null(((FrameworkElement)window.FindName("StatusHeader")).ContextMenu); // falls through to the window's menu
             Assert.Equal(new[] { "시간표", "일과", "-", "표시 설정...", "창", "데이터", "-", "위치 고정", "위젯 숨기기" }, TopLevel(window.ContextMenu));
             Assert.Equal(new[] { "학교 시간표 가져오기...", "표준 양식 가져오기...", "-", "표준 양식 복사" }, Children(window.ContextMenu, "시간표"));
-            Assert.Equal(new[] { "일과 시간 편집...", "날짜별 예외 설정...", "-", "점심시간 표시 (4·5교시 사이)" }, Children(window.ContextMenu, "일과"));
+            Assert.Equal(new[] { "일과 시간 편집...", "날짜별 예외 설정...", "방학 기간 설정...", "-", "점심시간 표시 (4·5교시 사이)" }, Children(window.ContextMenu, "일과"));
             Assert.Equal(new[] { "창 설정...", "창 위치·크기 초기화" }, Children(window.ContextMenu, "창"));
             Assert.Equal(new[] { "백업...", "복원..." }, Children(window.ContextMenu, "데이터"));
             Assert.All(WidgetContextMenu.AllItems(window.ContextMenu).Where(item => item.Command is not null),
@@ -78,7 +79,15 @@ public class WidgetContextMenuTests
         Assert.True(TimetableImportCommands.School.CanExecute(null, view));
         Assert.True(TimetableImportCommands.CopyTemplate.CanExecute(null, view));
         Assert.True(DateOverrideCommands.Lunch.CanExecute(null, view));
+        var vacation = Assert.Single(WidgetContextMenu.AllItems(view.ContextMenu), item => item.Command == VacationCommands.Edit);
+        Assert.Equal("방학 기간 설정...", vacation.Header);
+        Assert.False(VacationCommands.Edit.CanExecute(null, view));
+        view.Vacations = new RuntimeVacations();
+        Assert.False(VacationCommands.Edit.CanExecute(null, view));
+        view.GetCurrentDate = () => new DateOnly(2026, 12, 23);
+        Assert.True(VacationCommands.Edit.CanExecute(null, view));
         view.IsEnabled = false; // MainWindow disables the table while recovery is required.
+        Assert.False(VacationCommands.Edit.CanExecute(null, view));
         Assert.False(TimetableImportCommands.School.CanExecute(null, view));
         Assert.False(TimetableImportCommands.Canonical.CanExecute(null, view));
         Assert.False(TimetableImportCommands.CopyTemplate.CanExecute(null, view));

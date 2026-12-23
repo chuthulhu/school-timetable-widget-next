@@ -2,6 +2,7 @@ using System.Windows.Media;
 using SchoolTimetableWidget.Desktop.Features.DisplaySettings;
 using SchoolTimetableWidget.Desktop.Features.PeriodScheduleEditing;
 using SchoolTimetableWidget.Desktop.Features.DateOverrides;
+using SchoolTimetableWidget.Desktop.Features.Vacations;
 using System.Windows.Input;
 using SchoolTimetableWidget.Core.Features.TimetableImport;
 using SchoolTimetableWidget.Desktop.Features.TimetableImport;
@@ -79,6 +80,7 @@ public partial class WeeklyTimetableView : UserControl
     public TimetableImportActions ImportActions { get; set; } = new(new WindowsSpreadsheetClipboard());
 
     public DateOverrideEditor? DateEditor { get; set; }
+    public RuntimeVacations? Vacations { get; set; }
     public Func<DateOnly?>? GetCurrentDate { get; set; }
     private LunchPresentationOption? _lunchOption;
     public LunchPresentationOption? LunchOption
@@ -100,6 +102,22 @@ public partial class WeeklyTimetableView : UserControl
         e.Handled = true;
         if (DateEditor is not null && GetCurrentDate?.Invoke() is { } date && Window.GetWindow(this) is { IsVisible: true } owner)
             new DateOverrideEditorWindow(DateEditor, date) { Owner = owner }.ShowDialog();
+    }
+    private void Vacation_CanExecute(object sender, CanExecuteRoutedEventArgs e)
+    {
+        e.CanExecute = IsEnabled && Vacations is not null && DataContext is WeeklyTimetableViewModel &&
+            GetCurrentDate?.Invoke() is not null;
+        e.Handled = true;
+    }
+    private void Vacation_Executed(object sender, ExecutedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (Vacations is not null && DataContext is WeeklyTimetableViewModel model &&
+            GetCurrentDate is { } today && Window.GetWindow(this) is { IsVisible: true } owner)
+        {
+            var session = new VacationEditSession(Vacations, model.CommittedTimetable, () => today()!.Value);
+            new VacationEditorWindow(session) { Owner = owner }.ShowDialog();
+        }
     }
     private void Lunch_CanExecute(object sender, CanExecuteRoutedEventArgs e)
     { e.CanExecute = IsEnabled && LunchOption is not null; e.Handled = true; }
@@ -159,6 +177,11 @@ public partial class WeeklyTimetableView : UserControl
             Window.GetWindow(this) is not { IsVisible: true } owner) return;
         e.Handled = true;
         if (model.Editor.ActiveSession is not null) return;
+        if (model.Editor.GetEditBlock(cell) is { } block)
+        {
+            MessageBox.Show(owner, block, "시간표 셀 편집", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
         var session = model.Editor.BeginEdit(cell);
         try
         {

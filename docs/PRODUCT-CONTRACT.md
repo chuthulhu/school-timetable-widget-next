@@ -18,6 +18,7 @@ by this documentation consolidation.
 2026-09-09 사용자가 A7 Countdown Display Semantics를 추가 승인했다.
 2026-09-09 사용자가 A8 Current Status Header Presentation Text를 추가 승인했다.
 2026-09-09 사용자가 A9 Current Status Header Refresh Lifecycle을 추가 승인했다.
+2026-12-23 사용자가 [방학 기간과 요일 대체](adr/0039-vacation-periods-and-weekday-substitution.md)를 승인했다.
 승인된 planning handoff에서 이관했으며 제품 결정의 의미는 유지한다.
 DEFERRED 구현 상세는 남아 있으며 모든 설계 완료, release-ready 또는 모든 상세의
 implementation-ready를 뜻하지 않는다.
@@ -96,9 +97,9 @@ A1–A9, P1–P10 및 연결된 MATCH/COMPATIBLE/REDESIGN의 제품 수준 계�
 | A3 | APPROVED | QR 기능 제외. 공유는 PC ↔ PC 파일 기반을 기본으로 함 | timetable/time 선택 공유 상세는 P10, 파일 format은 DEFERRED |
 | A4 | APPROVED | Current Status Header: 요일 헤더 위의 독립된 고정 높이 영역에 현재 시각 `HH:mm:ss`(24시간제)와 학교 시간 상태를 항상 함께 표시 | countdown 의미는 A7, 한국어 presentation text는 A8; font/layout 구현, Upcoming 보조 강조는 DEFERRED |
 | A5 | APPROVED | Application Clock / Standard Time Source: 공통 앱 시간원, KRISS 대한민국 표준시(KST) 우선, PC local time으로 즉시 시작 및 초기 동기화 불가 시 fallback, Windows system clock 변경 금지 | [ADR 0004](adr/0004-application-time-source.md), 2026-09-29 [ADR 0024](adr/0024-kriss-application-clock-sync.md)로 NTP/monotonic/last-good/retry/resume 상세 확정 |
-| A6 | APPROVED | Current Status State Model: BeforeFirstPeriod, InPeriod, Break, AfterLastPeriod, Weekend의 정확히 5상태와 아래 current/next/transition 사실 계약 | 상태 사실과 A7 countdown 계산은 별도 책임; Core는 display string을 제공하지 않으며 UI는 별도 단계 |
+| A6 | APPROVED | BeforeFirstPeriod, InPeriod, Break, AfterLastPeriod, Weekend, Vacation의 6개 상태와 아래 current/next/transition 계약 | ADR 0039에서 Vacation 추가. A7 countdown 계산과 표시 문구는 별도 책임 |
 | A7 | APPROVED | Countdown Display Semantics: 초를 표시하지 않고 전체 남은 분을 floor; 양수 1분 미만은 LessThanMinute, 1시간 이상은 hours/minutes로 정규화, 0분 표시 없이 exact transition에 새 상태 사용 | 한국어 문자열 조합은 A8 Desktop presentation 책임; Header UI 미구현 |
-| A8 | APPROVED | Current Status Header Presentation Text: v1 한국어 단일 언어, CurrentTimeText/StatusText 분리, invariant `HH:mm:ss`, 아래 5상태 문구와 countdown 한국어 변환 | Core는 localized text를 소유하지 않음; 다국어 infrastructure는 현재 범위 밖, refresh lifecycle은 A9, Header XAML은 미구현 |
+| A8 | APPROVED | 한국어 단일 언어, CurrentTimeText/StatusText 분리, invariant `HH:mm:ss`, 아래 6개 상태 문구와 countdown 한국어 변환 | 표시 문구는 Desktop에서 처리. refresh lifecycle은 A9 |
 | A9 | APPROVED | Current Status Header Refresh Lifecycle: 약 1초 DispatcherTimer, Start 즉시 refresh, cycle당 snapshot 1회와 동일 snapshot pipeline, 표시 ViewModel/loop 분리, missed tick replay 없음, 아래 Start/Stop/Dispose 계약 | Tray hide는 refresh 유지, Show 즉시 refresh (ADR 0020); KRISS resume 재동기화는 ADR 0024, notification resume은 유보 |
 
 ## Approved Decisions — P1–P10
@@ -127,7 +128,7 @@ A4 Status Header, A5 Application Clock, A6 Current Status State Model, A7 Countd
 | M1 | Timetable | 월~금 × 7교시, 독립 35셀, 빈 셀 허용. canonical SubjectText/ClassText 두 plain string에 한글/Unicode, 앞뒤 공백, whitespace-only, newline 보존. Desktop은 교과 다음 반 표시; 정확히 empty인 필드는 구분 줄바꿈 생략 | Timetable spec; A2, R3. plain text는 기존 editor 의미를 유지하고 main AutoText를 변경 |
 | M2 | Editing | Save 성공 즉시 화면에 반영하고 재시작 후 유지. Cancel/X는 미저장 편집만 폐기 | Timetable spec; R16 |
 | M3 | Period/time | 7교시 편집 및 아래 기본 profile 제공. 저장 성공 후 current-period 즉시 재계산 | Timetable spec; exact boundary는 APPROVED P4 `[start,end)` 및 A5 공통 clock 적용 |
-| M4 | Highlight | 평일 current weekday/current period의 body cell 하나만 강조. 빈 셀도 강조. 쉬는 시간/주말에는 강조 없음 | Timetable spec; 날짜 stale 제거 R4, layout 불변 R5 |
+| M4 | Highlight | 오늘이 표시된 평일에는 현재 교시 한 칸을 강조한다. 방학 밖에서는 빈 칸도 강조하고 방학 평일에는 교과나 반이 있는 칸만 강조한다. 쉬는 시간과 주말에는 강조하지 않는다. | Timetable spec, ADR 0039, 날짜 stale 제거 R4, layout 불변 R5 |
 | M5 | Appearance | font/colors/opacity live preview, Apply 후 persistence, restart restore. header/body 및 highlight의 설정 의미 유지 | Settings spec; transaction은 P2, 크기/minimum은 P3 |
 | M6 | Window | move, resize, geometry restore, hide/show, DPI/multi-monitor의 자연스러운 크기 변화와 왕복 안정성 | Recovery status / Windows runbook; P3/P6 |
 | M7 | Data | 사용자 profile backup/restore, 파일 기반 timetable/time sharing | Data lifecycle spec; P8/P9/P10. legacy에 JSON export UI가 있었다고 주장하지 않음 |
@@ -152,7 +153,7 @@ UI 갱신 지연 허용치와 clock/resume 처리 세부는 DEFERRED다.
 
 **APPROVED — A6 (2026-09-09 사용자 명시적 승인).** Core 결과는 immutable 상태 사실이며
 `Kind`, `CurrentPeriodNumber` (`int?`), `NextPeriodNumber` (`int?`), `TransitionTime` (`TimeOnly?`)을 제공한다.
-상태는 아래 5개뿐이며 current/next/transition의 잘못된 조합을 생성하지 못하도록 제한한다.
+ADR 0039에서 Vacation을 추가해 상태는 아래 6개다. current/next/transition의 잘못된 조합을 생성하지 못하도록 제한한다.
 
 | Kind | 의미 | CurrentPeriodNumber | NextPeriodNumber | TransitionTime |
 | --- | --- | --- | --- | --- |
@@ -161,6 +162,7 @@ UI 갱신 지연 허용치와 clock/resume 처리 세부는 DEFERRED다.
 | Break | 평일 두 교시 사이 공백 | null | 시간상 다음 교시 번호 | 다음 Start |
 | AfterLastPeriod | 평일 마지막 교시 종료 이후 | null | null | null |
 | Weekend | 토요일/일요일 | null | null | null |
+| Vacation | 날짜별 예외까지 반영한 뒤 수업이 하나도 없는 방학 평일 | null | null | null |
 
 TransitionTime은 현재 상태가 다음 상태로 바뀌는 예정 local school time이며 날짜가 없다.
 이는 countdown duration이 아니다. 상태 결과/Resolver는 countdown 계산·정규화를 하지 않으며
@@ -168,7 +170,8 @@ TransitionTime은 현재 상태가 다음 상태로 바뀌는 예정 local schoo
 점심시간을 별도 상태로 만들거나 gap 길이로 추론하지 않는다. 기본 profile의 13:00은
 Break, Next=5, TransitionTime=14:00이다. 공휴일/휴업일/특별일정 상태는 이번 범위에 추가하지 않는다.
 
-하나의 `ApplicationTimeSnapshot`과 교시 정의만으로 계산하며 snapshot의 local Date/TimeOfDay만 사용한다.
+하나의 `ApplicationTimeSnapshot`에서 얻은 local Date/TimeOfDay와 그 날짜의 방학 여부, 유효 교시로 계산한다.
+주말은 방학 중에도 Weekend다. 빈 방학 평일에 시각만 변경해도 Vacation을 유지한다.
 Clock을 다시 읽거나 source/revision/offset 자체로 분기하지 않는다. P4의 tick 정밀도 `[start,end)`를
 유지한다. 정확한 End에는 종료한 교시가 current가 아니며, End와 다음 Start가 맞닿으면
 즉시 다음 InPeriod가 되어 Break가 생기지 않는다.
@@ -200,7 +203,7 @@ Editor/import의 전체 1–7교시 존재 여부 등 완전성 정책은 별도
 | BeforeFirstPeriod | 첫 교시 Start까지 |
 | InPeriod | 현재 교시 End까지 |
 | Break | 다음 교시 Start까지; 긴 gap과 선택적 점심 표시에도 동일한 countdown 의미 적용 |
-| AfterLastPeriod / Weekend | countdown 없음 (`null`) |
+| AfterLastPeriod / Weekend / Vacation | countdown 없음 (`null`) |
 
 Core는 작은 immutable semantic value만 제공한다. `LessThanMinute = true`이면 Hours/Minutes는 0/0,
 그 외에는 Hours >= 0, Minutes 0..59이며 Hours == 0이면 Minutes >= 1이다.
@@ -242,6 +245,7 @@ Timezone/source/revision이나 오전/오후·AM/PM을 Header에 넣지 않는�
 | Break | `쉬는시간 · {NextPeriodNumber}교시까지 {CountdownText}` |
 | AfterLastPeriod | `오늘 수업 종료` |
 | Weekend | `오늘은 수업이 없습니다` |
+| Vacation | `방학 중` |
 
 구분자는 양쪽 공백을 포함한 ` · `이며 교시 번호는 Arabic digit + `교시`(1교시, 2교시 등)다.
 Core `CountdownDisplayValue`를 아래와 같이 변환하며 floor나 duration을 다시 계산하지 않는다.
@@ -255,7 +259,7 @@ Core `CountdownDisplayValue`를 아래와 같이 변환하며 floor나 duration�
 
 예: `17분`, `1분 미만`, `1시간`, `1시간 10분`, `2시간`, `1시간 1분`.
 Core invariant상 정상 입력에서는 `0분`이나 `0시간 0분`을 생성하지 않는다.
-BeforeFirstPeriod/InPeriod/Break는 countdown 필수, AfterLastPeriod/Weekend는 countdown이 없어야 한다.
+BeforeFirstPeriod/InPeriod/Break는 countdown 필수, AfterLastPeriod/Weekend/Vacation은 countdown이 없어야 한다.
 잘못된 null/non-null 조합은 명시적으로 거부한다. Current/Next 번호와 countdown 필드의
 Core invariant는 신뢰한다. Caller가 동일 snapshot으로 계산한 status/countdown을 전달할 책임을 갖는다.
 Formatter는 clock 읽기, resolver 호출, schedule 조회, countdown 계산 및 source/revision 판단을 하지 않는다.
@@ -274,9 +278,10 @@ A8 formatter foundation은 UI type, Header ViewModel/XAML, timer/polling/live up
 사용자-visible placeholder 계약이 아니다.
 
 별도 Desktop refresh loop가 clock, 주입된 schedule, ViewModel과 DispatcherTimer를 조립한다.
-한 RefreshNow cycle은 IApplicationClock.GetSnapshot()을 정확히 한 번 호출하고 그 snapshot 하나로
-CurrentStatusResolver → CurrentStatusCountdownCalculator → CurrentStatusHeaderFormatter를 수행한 뒤
-ViewModel에 결과를 적용한다. 중간 clock 재조회나 ViewModel 내부의 기본 schedule hardcode는 없다.
+한 RefreshNow cycle은 IApplicationClock.GetSnapshot()을 정확히 한 번 호출한다. 같은 snapshot의
+날짜로 시간표와 일과를 결정하고, 방학 평일에 유효 교시가 없으면 Vacation을 사용한다.
+그 밖에는 CurrentStatusResolver가 유효 교시로 상태를 구한다. 그 결과로 countdown과 현재 칸을
+정하고 Header와 시간표에 반영한다. 중간 clock 재조회는 없다.
 
 | Action | Lifecycle 의미 |
 | --- | --- |
@@ -309,11 +314,12 @@ Phase 0.7은 ViewModel + live refresh loop foundation이다. Header XAML/renderi
 | 상태 | 현재 시각 예 | 학교 상태 예 | Current body cell |
 | --- | --- | --- | --- |
 | 평일 수업 전 | 08:42:11 | 1교시까지 17분 | 강조 없음 |
-| 수업 중 | 09:23:18 | 1교시 · 종료까지 26분 | 해당 요일/current period 1셀을 강하게 강조; 빈 셀도 포함 |
+| 수업 중 | 09:23:18 | 1교시 · 종료까지 26분 | 해당 요일의 현재 교시 한 칸을 강조한다. 방학 밖에서는 빈 칸도 포함한다. |
 | 쉬는시간 | 09:54:07 | 쉬는시간 · 2교시까지 5분 | 강조 없음 |
 | 긴 교시간 공백 | 13:07:42 | 쉬는시간 · 5교시까지 52분 | 강조 없음 |
 | 마지막 수업 이후 | 16:58:26 | 오늘 수업 종료 | 강조 없음 |
 | 주말 | 11:24:03 | 오늘은 수업이 없습니다 | 강조 없음 |
+| 수업이 없는 방학 평일 | 09:23:18 | 방학 중 | 강조 없음 |
 
 표는 기본 교시 profile의 UX 예이며 countdown의 내림·정규화 의미는 A7을 따른다.
 수업 중 countdown은 현재 교시 종료까지, 수업 전/쉬는시간은 다음 교시 시작까지의 남은 시간을 뜻한다.
@@ -639,7 +645,7 @@ I15–I20은 A4/A5의 새 APPROVED invariant다. 구현 acceptance 기준이며 
 | P1–P10 미승인 blocker | 0 — 모두 APPROVED |
 | Golden Reference remaining MUST | 0 — COMPLETE AS GOLDEN REFERENCE |
 | Product-level approval blocker | 0 — A1–A9 및 연결된 계약 확정 |
-| 저장소 상태 | IN_DEVELOPMENT — Semester Sets까지 구현, profile v5; 현재 기능/검증은 CONTINUITY와 FEATURE-MAP 참조. Release-ready를 뜻하지 않음 |
+| 저장소 상태 | IN_DEVELOPMENT — 방학 기간·요일 대체 구현, profile v6. 현재 기능/검증은 CONTINUITY와 FEATURE-MAP 참조. Release-ready를 뜻하지 않음 |
 | 남은 결정 | DEFERRED implementation decisions; 해당 기능 구현 전 ADR/spike/UX 검토 |
 
 이 baseline은 release-ready나 모든 구현 상세 확정을 뜻하지 않는다.
@@ -764,43 +770,40 @@ Settings P2, date override, font management or the other excluded future feature
 
 ## Optional Lunch Break Presentation — approved future requirement 2026-09-10
 
-**PLANNED — NOT IMPLEMENTED.** 사용자 추가 요구와
-[ADR 0010](adr/0010-optional-lunch-break-presentation.md)을 따른다.
+[ADR 0010](adr/0010-optional-lunch-break-presentation.md)의 요구를 일과 메뉴의 점심시간 표시 옵션으로 구현했다.
 
 - 옵션 기본값은 **OFF**다. OFF이면 모든 Break에 기존
   `쉬는시간 · {Next}교시까지 {Countdown}`을 표시한다. 긴 gap은 기본적으로 ordinary Break다.
-- ON이고 CurrentStatusKind가 Break이며, 해당 날짜의 effective period schedule에서
+- ON이고 CurrentStatusKind가 Break이며, 해당 날짜의 유효 교시에 4교시와 5교시가 모두 있고
   `Period 4 End <= snapshot.TimeOfDay < Period 5 Start`일 때만
   `점심시간 · 5교시까지 {Countdown}`을 표시한다.
 - 4교시 End == 5교시 Start이면 lunch interval은 없다. 시작/종료 시각이나 gap 길이를
   hard-code하지 않고 PeriodNumber 4/5 identity와 그 effective interval을 사용한다.
-- 기본 일과 변경 및 향후 날짜별 override 모두 해당 날짜의 effective schedule을 따른다.
+- 기본 일과 변경 및 날짜별 override 모두 해당 날짜의 effective schedule을 따른다.
   Header/Countdown/Highlight가 사용한 바로 그 clock snapshot + effective schedule snapshot을
   재사용하며, 표시 판단을 위해 clock이나 schedule source를 다시 읽지 않는다.
-- 기존 5-state model(BeforeFirstPeriod, InPeriod, Break, AfterLastPeriod, Weekend)은 유지한다.
+- 점심 표시는 상태를 추가하지 않는다. ADR 0039의 Vacation에는 적용하지 않는다.
   `CurrentStatusKind.Lunch`는 추가하지 않는다. Lunch는 Break의 Desktop presentation variant다.
 - Countdown은 기존 방식으로 다음 5교시 시작까지 계산한다. Floor/LessThanMinute/시간·분
   의미와 highlight 동작을 바꾸지 않는다. Weekend/BeforeFirst/InPeriod/AfterLast에는 영향 없다.
-- 향후 Settings의 `[ ] 4교시와 5교시 사이를 '점심시간'으로 표시` 후보로 제공한다.
-  다음 Effective Day / Date Override 설계에 최소 표시 옵션 경계를 포함하되,
-  지금 Settings UI/schema/persistence나 실제 점심 표시 기능을 선제 구현하지 않는다.
 
 ## Effective Day / Date Overrides — approved 2026-09-10
 
-**IMPLEMENTED — AUTOMATED VERIFIED / USER NATIVE REVIEW ACCEPTED.** User milestone request and explicit
-seven-cell/provenance confirmation; [ADR 0011](adr/0011-effective-day-and-date-overrides.md).
-This section supersedes earlier future/exclusion statements for this milestone only.
+The original [ADR 0011](adr/0011-effective-day-and-date-overrides.md) native review covered
+direct days and independent schedules. [ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md)
+extends this contract. Native checks have not been performed for the extension.
 
 - DateOnly identifies a weekday exception. Timetable and period schedule are independently
   optional: neither/base, timetable only, schedule only, or both. Base data is unchanged.
-- A date timetable is a complete immutable 1–7 snapshot for that date's weekday, initialized
-  from those seven base cells. No 35-cell override or sparse patch. The displayed grid
-  remains 35 cells; only the current date's weekday can show its timetable override.
-- F2/double-click follows displayed provenance. Base cells edit Base; date cells edit that
-  date. Schedule-only exceptions do not change timetable provenance. The editor labels the
-  target and captures source/date/weekday/period at open; midnight never retargets it.
-- Both drafts validate before one date replacement. Uncheck one component to remove only
-  it; uncheck both (or use 전체 예외 해제 then Apply) to remove the whole date. Invalid Apply,
+- 기본 시간표 inherits the date's vacation or base weekday. 다른 요일 시간표 links to a
+  Monday–Friday source. 직접 편집 alone enables the seven rows, initialized from what the
+  date currently shows. It saves a complete immutable snapshot. The schedule checkbox
+  remains independent.
+- F2/double-click follows displayed provenance. Schedule-only exceptions do not change it.
+  The editor labels and captures semester, source, date, weekday and period at open.
+  Midnight never retargets it. See the vacation and link rules below.
+- Both drafts validate before one date replacement. 전체 예외 해제 selects 기본 시간표
+  and clears the schedule checkbox. Only 적용 removes the date entry. Invalid Apply,
   Cancel/X/Escape and stale targets leave committed runtime values unchanged. Success closes.
 - Date selection precedes editing. 이 날짜 편집 loads and fixes the selected weekday date;
   다른 날짜 선택 (초안 폐기) explicitly discards that Draft. Weekends are rejected and remain
@@ -809,27 +812,62 @@ This section supersedes earlier future/exclusion statements for this milestone o
   independent date/time/status strings, grid and highlight. Today Apply/remove immediately
   refreshes; future date edits do not refresh today's presentation. Midnight selects the new date.
 - School/Canonical import always replaces Base only. Its dialog explicitly labels that
-  target and retains date overrides. Date import target selection remains PLANNED.
-- The run-local lunch menu defaults OFF. ON labels Break as 점심시간 only in the captured
-  effective Period4.End <= time < Period5.Start interval (ADR 0010); countdown and five
-  Core states stay unchanged, touching has no lunch, and lunch has zero highlighted cells.
-- No persistence. Restart clears date overrides and resets lunch OFF. Teacher profiles/groups,
-  semester sets, font customization and durable Settings remain PLANNED.
+  target and retains date overrides and vacations. Date import target selection remains PLANNED.
+- The global lunch option defaults OFF. ON labels Break as 점심시간 only when both periods
+  are active and Period4.End <= time < Period5.Start (ADR 0010). Touching has no lunch.
+  Lunch has no highlighted cell. Overrides and the option persist across restarts.
 
 Verification/evidence scope: [Date Overrides](DATE-OVERRIDES.md).
 
+## Vacation periods and weekday substitution — approved 2026-12-23
+
+사용자가 [설계안](superpowers/specs/2026-12-23-vacation-weekday-substitution-design.md)을 승인했다.
+[ADR 0039](adr/0039-vacation-periods-and-weekday-substitution.md)를 따른다.
+
+- 학기마다 이름(앞뒤 공백 제거 후 1~80자)과 시작일·종료일을 가진 방학을 여러 개 둔다.
+  양 끝을 포함하고 해가 바뀌어도 적용한다. 하루짜리와 바로 이어지는 기간은 허용하고 겹치면 저장하지 않는다.
+- 일과 메뉴의 날짜별 예외 설정... 다음에 방학 기간 설정...을 둔다. 추가하면 이름은 방학,
+  두 날짜는 Application Clock의 오늘, 유형은 빈 시간표다. 추가·삭제·수정은 모두 한 초안에서 한다.
+  보충 시간표에서 매주 반복할 월~금 시간표와 특정 날짜 수업을 함께 편집한다. 한쪽만 써도 된다.
+  기본 시간표 복사는 반복 시간표 초안에만 반영한다. 같은 날짜와 교시에 두 수업이 있으면
+  그날만 날짜 수업을 표시한다. 빈 시간표로 전환했다 돌아와도 적용 전에는 두 초안이 남는다.
+  빈 시간표를 적용하면 숨긴 수업을 검증하지 않고 두 초안을 함께 버린다.
+- 날짜 수업은 방학 기간 안의 평일과 교시로 지정한다. 같은 날짜·교시는 한 번만 넣을 수 있고
+  교과나 반 중 하나는 있어야 한다. 수업 추가는 마지막 행의 날짜와 다음 교시를 쓰되 마지막
+  교시를 넘지 않는다. 첫 행은 시작일과 1교시다. 날짜가 주말이거나 비어 있어도 그대로 둔다.
+  날짜가 없거나 기간을 줄여 수업이 기간 밖으로 나가는 등 잘못된 행이 있으면 적용을 막고
+  해당 방학을 선택한다. 오류에는 방학 이름, 날짜(또는 날짜 누락), 교시를 표시한다.
+- 적용은 전체 목록을 검증하고 한 번 저장한 뒤 화면에 반영하고 닫는다. 오류에는 해당 기간을
+  표시한다. 학기나 원본이 바뀌면 적용을 거부한다. 저장 실패 시 기존 값과 초안을 유지하고
+  오류를 표시한다. 취소·X·Esc는 저장하지 않는다.
+- 날짜별 시간표 예외가 방학보다, 방학이 기본 시간표보다 우선한다. 연결은 보충 기간이면 보충
+  시간표의 해당 요일, 그 밖에는 학기 기본 시간표의 해당 요일을 따른다. 같은 요일도 연결할 수 있다.
+  원본 요일 수정은 즉시 반영한다. 연결에는 어느 날짜의 예외나 날짜 수업도 섞지 않는다. 머리글은 `수(금)`처럼
+  표시한다. 일과 시각은 해당 날짜의 일과 예외 또는 학기의 기본 일과를 따른다.
+- 빈 방학 평일에 시간표 예외가 없으면 칸을 비우고 편집 대신 날짜별 예외 설정을 안내한다.
+  보충 시간표에서 날짜 수업을 편집할 때는 해당 날짜를, 나머지 칸에는 매주 반복을 표시한다.
+  날짜 수업의 교과와 반을 모두 지우면 그 수업만 삭제되어 반복 시간표가 다시 보인다.
+  연결된 칸은 적용 전에 대상을 안내하고, 적용하면
+  표시된 하루 전체에 수정값을 반영해 그 날짜만 직접 편집으로 바꾼다. 원본 요일과 일과 예외는 유지한다.
+- 방학 평일에는 직접 편집과 연결까지 반영한 뒤 교과와 반이 모두 빈 문자열인 칸을 제외한다.
+  공백 문자는 보존한다. 남은 교시 번호와 시각으로 상태·카운트다운·점심·강조를 계산한다.
+  3교시만 있으면 `3교시까지`로 시작해 종료 시각부터 `오늘 수업 종료`다. 2·5교시만 있으면
+  그 사이는 쉬는시간이다. 수업이 없으면 `방학 중`이며 카운트다운과 강조가 없다.
+  방학 밖에서는 빈 칸도 교시로 세고 주말에는 방학 중에도 Weekend를 유지한다.
+
+이 변경의 네이티브 검사는 수행하지 않았다.
+
 ## Native local profile persistence — 2026-09-11
 
-**IMPLEMENTED — AUTOMATED VERIFIED / USER NATIVE REVIEW ACCEPTED (limited scope).** [ADR 0012](adr/0012-native-local-profile-persistence.md)
-resolves this milestone's storage and approved A load-failure policy. Prior in-memory
-milestone statements are historical and are superseded for the six durable inputs below.
+The original native review covered [ADR 0012](adr/0012-native-local-profile-persistence.md)
+storage and load-failure behavior. The v6 extension has no native verification.
 
-앱을 종료했다 다시 실행해도 기본 시간표(교과/반), 기본 일과, 날짜별 시간표/일과 예외,
+앱을 종료했다 다시 실행해도 기본 시간표(교과/반), 기본 일과, 날짜별 시간표·요일 연결·일과 예외, 방학 기간과 보충 시간표,
 점심 표시 옵션이 유지된다. 성공한 적용은 전체 profile 저장 성공 후 runtime에 반영한다.
 저장 실패 시 기존 runtime을 유지하고 오류와 Draft를 남긴다. Cancel/Preview/refresh/종료는
 저장하지 않는다. CurrentStatus/Highlight/Countdown/날짜·시각/EffectiveDay는 저장하지 않는다.
 
-Missing file means normal first run (empty week, default seven periods, no overrides,
+Missing file means normal first run (empty week, default seven periods, no overrides or vacations,
 lunch OFF) and permits saving. Supported valid files restore completely before the
 first window is constructed. Corrupt JSON, semantic invalidity and unsupported schema
 preserve the original without modification/rename/delete/overwrite and block all saves.
@@ -839,15 +877,13 @@ saving unavailable and the profile path. No partial load or automatic recovery o
 Access/path failures also fail closed with understandable presentation, not stack traces.
 
 Production uses per-user LocalApplicationData/SchoolTimetableWidget/profile.json,
-UTF-8 schema 1, with a logical profile object and complete validation. No user data lives
+UTF-8 schema 6 (originally 1), with a logical profile object and complete validation. No user data lives
 in the repository/executable/CWD. Same-directory complete temporary write, Flush(true),
 close and final rename precede publication; a leased lock prevents cooperating second
 writers. Minimal writer exclusion does not implement P6 second-instance activation UX.
 
-P8 Legacy Migration, P9 Full Backup/Restore, teacher profiles/groups, semester sets,
-Settings/font/clock customization and other excluded features remain PLANNED.
-No previous-file restore/repair/recovery UI is added. Verification and native scope:
-[Persistence](PERSISTENCE.md).
+See [Persistence](PERSISTENCE.md) for the current writer, supported readers and evidence.
+The [backup and recovery contract](BACKUP-RESTORE.md) covers explicit restore.
 
 ## Week Navigation + Date Header — approved 2026-09-11
 
@@ -860,8 +896,8 @@ future week-browsing requirement.
   the Application Clock's actual local date. Weekend startup shows that same week's Mon–Fri.
 - Previous/Next navigate exactly −7/+7 days. Five two-line headers show invariant unpadded
   M/d above 월/화/수/목/금, with arrows at the sides and five equal aligned body columns.
-- Each DateOnly independently selects its complete seven-cell timetable override or Base
-  weekday values. Date schedule overrides cannot change cell content/provenance.
+- Each DateOnly independently resolves its direct day, weekday link, vacation or base
+  weekday. A link adds the source to the weekday header. Schedule overrides cannot change cell provenance.
 - CurrentDateText remains yyyy년 MM월 dd일. CurrentTimeText, status, countdown and lunch
   continue to follow the actual clock and today's effective schedule during all browsing.
 - Current cell highlight requires exact actual-date membership in the displayed five dates.
@@ -869,11 +905,10 @@ future week-browsing requirement.
   changes background only, preserving layout geometry.
 - Midnight and week boundaries update actual state/Today/highlight without auto-navigation.
   Clock ticks never rebuild the 35 cell objects or the five column objects.
-- F2/double-click captures displayed Base/date source and exact target at editor open.
-  Navigation cannot retarget the open Draft. Base edits affect all non-overridden weeks;
-  explicit Base/date target labels, stale rejection and durable Apply semantics remain.
+- F2/double-click captures the displayed source and exact target at editor open.
+  Navigation cannot retarget the open Draft. Base edits also refresh dates linked to that source.
 - School/Canonical bulk import remains Base-only. Date-click/calendar/Today actions are deferred.
-- Viewed week is NOT persisted. Schema remains 1. Restart initializes the actual current
+- Viewed week is NOT persisted. Restart initializes the actual current
   week, while saved future overrides reappear when their exact dates are browsed.
 
 Native UX approved 2026-09-11; arrow/header visual polish is deferred to the future
@@ -1031,24 +1066,28 @@ PLANNED entries for this milestone. Implementation/verification: [Semester Sets]
 
 Profile contains one or more ordered SemesterSets and a valid ActiveSemesterId. Each stable
 GUID identifies a user-named semester containing its base 35 cells, seven periods and independent
-date timetable/period overrides. Names are plain labels, trimmed on input, nonblank, at most
-80 UTF-16 code units and unique by ordinal case-insensitive comparison. No dates or auto-selection.
+date timetable/period overrides, plus its vacation periods. Semester names are plain labels, trimmed on input, nonblank, at most
+80 UTF-16 code units and unique by ordinal case-insensitive comparison. Vacation dates never select a semester.
 
 A right-click 학기 submenu ([ADR 0030](adr/0030-tile-layout-and-semester-menu.md); formerly a compact main selector; first item of the single widget menu since [ADR 0033](adr/0033-unified-widget-context-menu.md)) explicitly switches after successful whole-profile persistence. Viewed
 week and global style remain unchanged; actual Application Clock today resolves the active
 semester for status/countdown/highlight. Editors pin semester ID plus source/date/slot and reject
 stale targets. Bulk import is captured-semester Base-only and identifies the target in preview.
 
-Create defaults to empty timetable, copies active base periods and never copies date overrides.
+Create defaults to empty timetable, copies active base periods and never copies date overrides or vacations.
 The optional default-OFF timetable copy copies only base cells. Creation and activation are one
 transaction. Rename preserves ID/data/order. Delete requires confirmation and rejects active or
 last semester. No fallback activation, reorder, undo/trash or multi-teacher implementation.
 
 Lunch, display and preset/font selections remain global. Window/tray/autostart and cache/recovery
 state remain separate. v1-v4 profiles load as one neutral 기본 학기 without startup rewriting;
-next successful save writes v5. All semesters must validate or the whole profile degrades.
-Backup envelope v1 carries embedded profile v5 and all semesters/active ID; old v1/v4 backups
-remain restorable. Full restore/rollback/recovery preserve the entire collection and global data.
+v5 preserves all semesters. Profiles v1–v5 load without vacations or links. Before the first v6
+write, preserve one exact copy of the original bytes under the applicable display extension
+name or `profile-before-schema6-*.json`. Failure blocks the write. Schema v6 requires each
+semester's `vacations`, each vacation's nullable `timetable` and non-null `lessons` array,
+and each override's nullable `timetableSourceDay`. All semesters must
+validate or the whole profile degrades. Backup envelope v1 exports embedded profile v6 and
+accepts v4, v5 and v6. Restore, rollback and recovery preserve all semesters and global data.
 
 ## Teacher Profile / Group foundation — approved 2026-09-29
 
@@ -1061,7 +1100,7 @@ Rename preserves identity/membership; group deletion does not delete profiles or
 Teacher-specific weekly/date timetables belong logically to (ProfileId, SemesterId).
 Base/date PeriodSchedules have school/semester meaning and should not be duplicated per teacher.
 
-Current v5 SemesterSet ownership and ActiveSemester semantics remain valid and unchanged.
+SemesterSet ownership and ActiveSemester semantics remain valid and unchanged.
 The product still has an implicit single teacher, with no default-teacher UI. Physical JSON
 nesting, selector hierarchy/UX, selected-profile persistence, per-profile/global active semester
 and future schema/backup compatibility remain deferred. Future migration must preserve all
@@ -1069,7 +1108,7 @@ existing teacher timetable data across every semester under one implicit/default
 future full backups include all profiles, groups and semester-specific teacher timetable data.
 Future school-wide import can create/update multiple profiles and their relevant semester
 weeks with explicit identity mapping; current importer behavior stays unchanged.
-No schema v6, migration, UI, importer, backup change or speculative code is authorized here.
+This foundation authorizes no teacher-specific schema, migration, UI, importer or backup changes.
 
 
 ## Widget appearance and window interaction — approved 2026-10-08
