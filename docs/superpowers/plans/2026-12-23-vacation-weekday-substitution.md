@@ -110,3 +110,38 @@ A schedule override replaces times in every row and never clears `IsVacationDay`
 
 - [ ] Add `docs/adr/0039-vacation-periods-and-weekday-substitution.md` (Accepted, 2026-12-23, authority: the user's decision above) and index it.
 - [ ] Update `PRODUCT-CONTRACT.md` (status kinds, empty-cell highlight exception, overrides, persistence), `ARCHITECTURE.md`, `PERSISTENCE.md`, `BACKUP-RESTORE.md`, `DATE-OVERRIDES.md`, `FEATURE-MAP.md` and `CONTINUITY.md`. State that native checks have not been done.
+
+---
+
+### Task 6: Supplementary classes on specific dates and periods
+
+Added after the user tried the build. This task supersedes `activePeriodCount` and the active-period columns in Tasks 1–5. v6 has never shipped, so change its shape in place and keep the version at 6.
+
+**Files:**
+- Create: `src/SchoolTimetableWidget.Core/Features/SchoolDays/VacationLesson.cs`
+- Modify: `VacationPeriod.cs`, `EffectiveDayConfiguration.cs` (Core); `ProfileJson.cs`, `VacationEditSession.cs`, `VacationEditorWindow.xaml(.cs)`, `WeeklyTimetableEditor.cs`, `DateOverrideEditor.cs`, `CurrentStatusRefreshLoop.cs` and `CurrentStatusHeaderFormatter.cs` where needed (Desktop)
+- Docs: `docs/adr/0039-*.md`, `PRODUCT-CONTRACT.md`, `DATE-OVERRIDES.md`, `PERSISTENCE.md`, `ARCHITECTURE.md`, `CONTINUITY.md`
+- Test: existing vacation resolution, runtime, editor and v6 persistence tests
+
+**Interfaces:**
+- `VacationLesson(DateOnly date, int periodNumber, TimetableCellValue value)`: a weekday, a period in 1..`PeriodCount`, and a value that is not blank. Blank means both texts are empty.
+- `VacationPeriod(Guid vacationId, string name, DateOnly start, DateOnly end, WeeklyTimetable? supplementary, IEnumerable<VacationLesson>? lessons = null)`; `IReadOnlyList<VacationLesson> Lessons` sorted by date then period; `WithLessons(...)`; `WithSupplementary` keeps lessons. Lessons require a supplementary week (it may be all blank), lie inside the range and have unique (date, period). `ActivePeriodCount` is removed. `IsEmpty` still means `Supplementary is null`.
+- `EffectiveDayConfiguration.ActivePeriods`: on a weekday with a vacation, the schedule periods whose resolved cell is not blank; otherwise all schedule periods. `IsVacationDay`: a weekday with a vacation and no active period. Weekends never have `IsVacationDay` and keep all periods.
+- v6 vacation object: `vacationId`, `name`, `startDate`, `endDate`, `timetable` (null or full week), `lessons` (array, never null; items `date`, `periodNumber`, `subjectText`, `classText`). `activePeriodCount` is removed.
+
+**Resolution on a vacation weekday:** a direct day supplies the cells; then a link reads the source weekday of the supplementary week, or of the base week in an empty vacation, without lessons; then the supplementary weekday with that date's lessons replacing their cells; then blank. The active-period rule applies to the result in every case.
+
+**Editor:** under 보충 시간표, two labelled sections. `매주 반복` keeps the weekday selector, rows and 기본 시간표 복사. `특정 날짜 수업` lists rows of date, period, 교과, 반 and a delete button, with `수업 추가`. A new row takes the last row's date and next period (capped at the last period), or the start date and period 1. Remove the 교시 수 control. Invalid rows reject Apply with the vacation name and the row's date and period in the message, keep the draft and select that vacation.
+
+**Cell labels:** a weekly cell reads `편집 대상: {name} 보충 시간표 (매주 반복)\n수요일 3교시`. A dated lesson reads `편집 대상: {name} 보충 시간표 ({yyyy년 MM월 dd일}만)\n수요일 3교시`. Clearing both texts of a dated lesson removes it.
+
+- [ ] Write failing tests first:
+  - Only period 3 on 2027-01-05: before it the header counts down to period 3, during it period 3 is highlighted, after it `오늘 수업 종료`. 2027-01-06 with no lesson is `방학 중`.
+  - Periods 2 and 5 with lunch display on: the gap is never reported as lunch or a class unless periods 4 and 5 are both active.
+  - A lesson replaces the weekly cell on its date only, and the next week still shows the weekly cell.
+  - A weekly supplement with only Tuesday period 3: Monday is `방학 중`.
+  - A direct day or link on a vacation date counts non-blank cells only; an all-blank direct day is `방학 중`. Outside a vacation, blank cells still count as periods.
+  - Rejected: weekend, outside the range, duplicate date and period, blank lesson, period out of bounds. Shrinking the range past a lesson rejects Apply and names the lesson.
+  - Cell edit of a lesson, of a weekly cell, and clearing a lesson; stale targets and failed saves rejected as before.
+  - v6 round trip, exact property names, null or malformed `lessons` rejected, backup and restore keep lessons, semester switch and base import keep them.
+- [ ] Implement, update the docs above, run the Core-only and full Windows suites, and commit.
